@@ -51,6 +51,18 @@ const quill = new Quill('#editor-container', {
       alineaFormat: 'letter-parenthesis',
       currentUser: 'user1',
       users: ['user1', 'user2'],
+      // Ausente = todos os botões; liste explicitamente para restringir.
+      actions: ['lock', 'agree', 'disagree', 'conversation', 'review'],
+      floatingBar: ['agree-all', 'disagree-all', 'lock-all', 'judge', 'share', 'sign'],
+      onConversation: (context: unknown) => {
+        console.log('[demo] onConversation', context);
+      },
+      onClauseReview: (context: unknown) => {
+        console.log('[demo] onClauseReview', context);
+      },
+      onJudge: () => console.log('[demo] onJudge'),
+      onShare: () => console.log('[demo] onShare'),
+      onSign: () => console.log('[demo] onSign'),
     },
   },
 });

@@ -1,9 +1,8 @@
 import { HIERARCHY } from '../types.js';
-import type { ClausulaType } from '../types.js';
+import type { ClausulaType, FloatingBarButtonName } from '../types.js';
+import { ALL_FLOATING_BUTTONS } from '../types.js';
 
 // ── SVG Icons ──
-
-const UNDO_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
 
 const AGREE_ALL_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12 9 17 20 6"/></svg>`;
 
@@ -18,7 +17,6 @@ const SHARE_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" s
 const SIGN_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-10 10H7v-4L17 3z"/><path d="M2 21h20"/><path d="M14 7l4 4"/></svg>`;
 
 export interface FloatingBarCallbacks {
-  onUndo?: () => void;
   onAgreeAll?: () => void;
   onDisagreeAll?: () => void;
   onLockAll?: () => void;
@@ -27,99 +25,47 @@ export interface FloatingBarCallbacks {
   onSign?: () => void;
 }
 
-export function createFloatingBar(doc: Document, callbacks: FloatingBarCallbacks): HTMLDivElement {
+const BAR_SPECS: Record<
+  FloatingBarButtonName,
+  { className: string; title: string; svg: string; key: keyof FloatingBarCallbacks }
+> = {
+  'agree-all': { className: 'ql-floating-agree-all', title: 'Agree to All', svg: AGREE_ALL_SVG, key: 'onAgreeAll' },
+  'disagree-all': { className: 'ql-floating-disagree-all', title: 'Disagree to All', svg: DISAGREE_ALL_SVG, key: 'onDisagreeAll' },
+  'lock-all': { className: 'ql-floating-lock-all', title: 'Lock All', svg: LOCK_ALL_SVG, key: 'onLockAll' },
+  judge: { className: 'ql-floating-judge', title: 'AI Judge', svg: JUDGE_SVG, key: 'onJudge' },
+  share: { className: 'ql-floating-share', title: 'Share', svg: SHARE_SVG, key: 'onShare' },
+  sign: { className: 'ql-floating-sign', title: 'Sign Contract', svg: SIGN_SVG, key: 'onSign' },
+};
+
+export function createFloatingBar(
+  doc: Document,
+  buttons: FloatingBarButtonName[] = ALL_FLOATING_BUTTONS,
+  callbacks: FloatingBarCallbacks = {},
+): HTMLDivElement {
   const bar = doc.createElement('div');
   bar.className = 'ql-clausula-floating-bar';
   bar.setAttribute('contenteditable', 'false');
 
-  const buttons: Array<{
-    className: string;
-    title: string;
-    svg: string;
-    callback?: () => void;
-  }> = [
-    { className: 'ql-floating-undo', title: 'Undo / Remake Contract', svg: UNDO_SVG, callback: callbacks.onUndo },
-    { className: 'ql-floating-agree-all', title: 'Agree to All', svg: AGREE_ALL_SVG, callback: callbacks.onAgreeAll },
-    { className: 'ql-floating-disagree-all', title: 'Disagree to All', svg: DISAGREE_ALL_SVG, callback: callbacks.onDisagreeAll },
-    { className: 'ql-floating-lock-all', title: 'Lock All', svg: LOCK_ALL_SVG, callback: callbacks.onLockAll },
-    { className: 'ql-floating-judge', title: 'AI Judge', svg: JUDGE_SVG, callback: callbacks.onJudge },
-    { className: 'ql-floating-share', title: 'Share', svg: SHARE_SVG, callback: callbacks.onShare },
-    { className: 'ql-floating-sign', title: 'Sign Contract', svg: SIGN_SVG, callback: callbacks.onSign },
-  ];
-
-  for (const btn of buttons) {
+  const wanted = new Set(buttons);
+  for (const name of ALL_FLOATING_BUTTONS) {
+    if (!wanted.has(name)) continue;
+    const spec = BAR_SPECS[name];
     const el = doc.createElement('button');
-    el.className = `ql-floating-btn ${btn.className}`;
+    el.className = `ql-floating-btn ${spec.className}`;
     el.setAttribute('type', 'button');
-    el.setAttribute('title', btn.title);
-    el.innerHTML = btn.svg;
-    if (btn.callback) {
+    el.setAttribute('title', spec.title);
+    el.innerHTML = spec.svg;
+    const cb = callbacks[spec.key];
+    if (cb) {
       el.addEventListener('click', (e) => {
         e.preventDefault();
-        btn.callback!();
+        cb();
       });
     }
     bar.appendChild(el);
   }
 
   return bar;
-}
-
-/**
- * Creates the undo warning modal overlay.
- */
-export function createUndoModal(doc: Document, onConfirm: () => void, onCancel: () => void): HTMLDivElement {
-  const overlay = doc.createElement('div');
-  overlay.className = 'ql-clausula-modal-overlay';
-
-  const modal = doc.createElement('div');
-  modal.className = 'ql-clausula-modal';
-
-  const title = doc.createElement('h3');
-  title.className = 'ql-clausula-modal-title';
-  title.textContent = 'Remake Contract';
-
-  const message = doc.createElement('p');
-  message.className = 'ql-clausula-modal-message';
-  message.textContent = 'This will undo all agreements, disagreements, and locks on the entire contract. Are you sure you want to proceed?';
-
-  const actions = doc.createElement('div');
-  actions.className = 'ql-clausula-modal-actions';
-
-  const cancelBtn = doc.createElement('button');
-  cancelBtn.className = 'ql-clausula-modal-btn ql-clausula-modal-cancel';
-  cancelBtn.setAttribute('type', 'button');
-  cancelBtn.textContent = 'Cancel';
-  cancelBtn.addEventListener('click', () => {
-    overlay.remove();
-    onCancel();
-  });
-
-  const confirmBtn = doc.createElement('button');
-  confirmBtn.className = 'ql-clausula-modal-btn ql-clausula-modal-confirm';
-  confirmBtn.setAttribute('type', 'button');
-  confirmBtn.textContent = 'Confirm';
-  confirmBtn.addEventListener('click', () => {
-    overlay.remove();
-    onConfirm();
-  });
-
-  actions.appendChild(cancelBtn);
-  actions.appendChild(confirmBtn);
-  modal.appendChild(title);
-  modal.appendChild(message);
-  modal.appendChild(actions);
-  overlay.appendChild(modal);
-
-  // Close on overlay click
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) {
-      overlay.remove();
-      onCancel();
-    }
-  });
-
-  return overlay;
 }
 
 /**

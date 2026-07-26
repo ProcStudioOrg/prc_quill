@@ -21,7 +21,7 @@ export function register() {
 }
 
 export { createActionButtons, syncButtonState } from './actions/action-buttons.js';
-export { createFloatingBar, createUndoModal, isContractFullyAgreed } from './actions/floating-bar.js';
+export { createFloatingBar, isContractFullyAgreed } from './actions/floating-bar.js';
 export {
   ClausulaModule,
   ClausulaItem,
@@ -46,6 +46,8 @@ export type {
   IncisoFormat,
   AlineaFormat,
   ClausulaModuleOptions,
+  ClausulaActionName,
+  FloatingBarButtonName,
   ClausulaIndex,
   ClausulaLabel,
   ConversationContext,
@@ -54,6 +56,7 @@ export type {
   AssinaturaConfig,
   SignatureLine,
 } from './types.js';
+export { ALL_ACTIONS, ALL_FLOATING_BUTTONS } from './types.js';
 export { toExtenso, toExtensoUpper } from './numbering/extenso.js';
 export { toRoman, toRomanLower } from './numbering/roman.js';
 export { computeIndices, computeIndicesFromTypes } from './numbering/counter.js';

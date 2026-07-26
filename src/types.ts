@@ -35,6 +35,30 @@ export interface ConversationContext {
   clausulaId?: string;
 }
 
+export type ClausulaActionName =
+  | 'lock'
+  | 'agree'
+  | 'disagree'
+  | 'conversation'
+  | 'review';
+
+export type FloatingBarButtonName =
+  | 'agree-all'
+  | 'disagree-all'
+  | 'lock-all'
+  | 'judge'
+  | 'share'
+  | 'sign';
+
+/** Ordem canônica de renderização, independente da ordem pedida pelo host. */
+export const ALL_ACTIONS: ClausulaActionName[] = [
+  'lock', 'agree', 'disagree', 'conversation', 'review',
+];
+
+export const ALL_FLOATING_BUTTONS: FloatingBarButtonName[] = [
+  'agree-all', 'disagree-all', 'lock-all', 'judge', 'share', 'sign',
+];
+
 export interface ClausulaModuleOptions {
   clausulaFormat: ClausulaFormat;
   subclausulaFormat: SubclausulaFormat;
@@ -43,12 +67,16 @@ export interface ClausulaModuleOptions {
   alineaFormat: AlineaFormat;
   currentUser?: string;
   users?: string[];
-  showActions?: boolean;
-  showFloatingBar?: boolean;
+  /** Botões por cláusula. Ausente = todos; [] = nenhum. */
+  actions?: ClausulaActionName[];
+  /** Botões da barra flutuante. Ausente = todos; [] = nenhum. */
+  floatingBar?: FloatingBarButtonName[];
   /** Floating drag handle to reorder clause blocks (default true) */
   showDragHandle?: boolean;
   /** Callback invoked when the conversation button is clicked on a clausula item */
   onConversation?: (context: ConversationContext) => void;
+  /** Callback do botão de revisão por IA de uma cláusula específica */
+  onClauseReview?: (context: ConversationContext) => void;
   /** Callback invoked when the AI Judge button is clicked */
   onJudge?: () => void;
   /** Callback invoked when the Share button is clicked */
@@ -133,7 +161,5 @@ export const DEFAULT_OPTIONS: ClausulaModuleOptions = {
   paragrafoFormat: 'extenso',
   incisoFormat: 'roman',
   alineaFormat: 'letter-parenthesis',
-  showActions: true,
-  showFloatingBar: true,
   showDragHandle: true,
 };

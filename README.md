@@ -97,6 +97,33 @@ documents (`## CLÁUSULA PRIMEIRA — ...`, `1.1`, `§1º`, `Parágrafo Único.`
 `I —`, `a)`, `CONTRATANTE:`, `OBJETO:`) and STRIPS the numbering labels — the
 module re-materializes them, so numbering never goes stale in the editor.
 
+## Clause identity & AI review
+
+Every cláusula/subcláusula/parágrafo/inciso/alínea gets a stable
+`clausulaId` (survives renumbering, promote/demote, drag-reorder, and
+copy/paste) exposed as `data-clausula-id` on the DOM node and as
+`ConversationContext.clausulaId`. This is the anchor a host uses to tie an
+AI-generated opinion or comment back to the exact clause it discusses, even
+after the document has been edited and renumbered.
+
+```js
+const module = quill.getModule('clausula');
+
+// Materialized labels paired with clausulaId — resolve an AI opinion's
+// "CLÁUSULA QUINTA" reference back to a stable id.
+const labels = module.getClausulaLabels();
+// => [{ id, label: 'CLÁUSULA QUINTA — ', type: 'clausula', text: '...' }, ...]
+
+// Scroll to and briefly highlight a clause by id; returns false (no throw)
+// if the clause was deleted since the id was captured.
+const found = module.scrollToClausula(someClausulaId);
+```
+
+The `review` per-clause button (part of the `actions` option) invokes
+`onClauseReview(context)` with the same `ConversationContext` shape as
+`onConversation` — `{ type, text, domNode, currentUser, clausulaId }` — so a
+host can route it to an AI-review flow keyed by `clausulaId`.
+
 ## Persistence
 
 Save and restore documents with **deltas only** (`quill.getContents()` / `quill.setContents()`).
@@ -115,10 +142,15 @@ Save and restore documents with **deltas only** (`quill.getContents()` / `quill.
 |---|---|---|
 | `currentUser` | — | User id recording agree/disagree votes |
 | `users` | — | All users that must agree before Sign enables |
-| `showActions` | `true` | Per-clause Lock/Agree/Disagree/Conversation buttons |
-| `showFloatingBar` | `true` | Global action bar (Agree All, Lock All, Sign…) |
+| `actions` | all | Per-clause buttons to render, e.g. `['lock', 'conversation', 'review']`. Absent = all five (`lock`, `agree`, `disagree`, `conversation`, `review`); `[]` = none. Always rendered in canonical order regardless of array order. |
+| `floatingBar` | all | Global action bar buttons to render, e.g. `['agree-all', 'lock-all', 'sign']`. Absent = all six (`agree-all`, `disagree-all`, `lock-all`, `judge`, `share`, `sign`); `[]` = none (bar is not created). |
 | `showDragHandle` | `true` | Floating drag handle to reorder clause blocks |
-| `onJudge` / `onShare` / `onSign` / `onConversation` | — | Callbacks for the corresponding buttons |
+| `onJudge` / `onShare` / `onSign` | — | Callbacks for the corresponding floating-bar buttons |
+| `onConversation` | — | Callback for the per-clause comment button |
+| `onClauseReview` | — | Callback for the per-clause AI-review button (`review` action). Receives the same `ConversationContext` as `onConversation`, including `clausulaId`. |
+
+There is no `onUndo` / "remake contract" button anymore — hosts that need to
+reset a contract should do it themselves (e.g. `quill.setContents(...)`).
 
 ## Development
 

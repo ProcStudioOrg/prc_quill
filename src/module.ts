@@ -22,10 +22,10 @@ import { extractSignatureLines } from './assinatura/assinatura-sync.js';
 import { renderAssinatura } from './assinatura/assinatura-renderer.js';
 import { clausulaHandler, parteHandler, objetoHandler, assinaturaHandler } from './toolbar/handler.js';
 import { AUTOFILL_PREFIX, matchTrigger, matchExtraTrigger } from './autofill.js';
-import { PROMOTE_ORDER, HIERARCHY, DEFAULT_OPTIONS } from './types.js';
+import { PROMOTE_ORDER, HIERARCHY, DEFAULT_OPTIONS, ALL_ACTIONS, ALL_FLOATING_BUTTONS } from './types.js';
 import { exportMarkdown, exportHTML, exportLabels } from './export/exporter.js';
 import { createActionButtons, syncButtonState } from './actions/action-buttons.js';
-import { createFloatingBar, createUndoModal, isContractFullyAgreed } from './actions/floating-bar.js';
+import { createFloatingBar, isContractFullyAgreed } from './actions/floating-bar.js';
 import type { ClausulaModuleOptions, ClausulaType, ConversationContext, ClausulaLabel } from './types.js';
 
 const Module = Quill.import('core/module') as any;
@@ -120,7 +120,8 @@ class ClausulaModule extends Module {
     }
 
     // Floating action bar
-    if (this.options.showFloatingBar !== false) {
+    // floatingBar undefined = todos; [] = nenhum
+    if (this.options.floatingBar?.length !== 0) {
       this.initFloatingBar();
     }
 
@@ -513,15 +514,18 @@ class ClausulaModule extends Module {
     const doc = this.quill.root.ownerDocument;
     const editorContainer = this.quill.container as HTMLElement;
 
-    this.floatingBar = createFloatingBar(doc, {
-      onUndo: () => this.handleGlobalUndo(),
-      onAgreeAll: () => this.handleGlobalAgree(),
-      onDisagreeAll: () => this.handleGlobalDisagree(),
-      onLockAll: () => this.handleGlobalLock(),
-      onJudge: () => this.options.onJudge?.(),
-      onShare: () => this.options.onShare?.(),
-      onSign: () => this.options.onSign?.(),
-    });
+    this.floatingBar = createFloatingBar(
+      doc,
+      this.options.floatingBar ?? ALL_FLOATING_BUTTONS,
+      {
+        onAgreeAll: () => this.handleGlobalAgree(),
+        onDisagreeAll: () => this.handleGlobalDisagree(),
+        onLockAll: () => this.handleGlobalLock(),
+        onJudge: () => this.options.onJudge?.(),
+        onShare: () => this.options.onShare?.(),
+        onSign: () => this.options.onSign?.(),
+      },
+    );
 
     editorContainer.appendChild(this.floatingBar);
   }
@@ -566,26 +570,6 @@ class ClausulaModule extends Module {
       }
     }
     return allItems;
-  }
-
-  private handleGlobalUndo() {
-    const doc = this.quill.root.ownerDocument;
-    if (doc.querySelector('.ql-clausula-modal-overlay')) return; // modal already open
-    const modal = createUndoModal(
-      doc,
-      () => {
-        // Confirm: remove all locks and agreements
-        const allItems = this.getAllItems();
-        for (const item of allItems) {
-          const index = this.quill.getIndex(item);
-          this.quill.formatLine(index, 1, 'locked', false, Sources.API);
-          this.quill.formatLine(index, 1, 'agreed', false, Sources.API);
-        }
-        this.scheduleRenumber();
-      },
-      () => { /* cancel – noop */ },
-    );
-    doc.body.appendChild(modal);
   }
 
   private handleGlobalAgree() {
@@ -733,7 +717,7 @@ class ClausulaModule extends Module {
     });
 
     // Update action buttons if enabled
-    if (this.options.showActions !== false) {
+    if (this.options.actions?.length !== 0) {
       this.updateActions(allItems);
     }
 
@@ -830,7 +814,7 @@ class ClausulaModule extends Module {
       let actionsContainer = domNode.querySelector('.ql-clausula-actions') as HTMLElement | null;
 
       if (!actionsContainer) {
-        actionsContainer = createActionButtons(doc);
+        actionsContainer = createActionButtons(doc, this.options.actions ?? ALL_ACTIONS);
         domNode.appendChild(actionsContainer);
         item.actionsNode = actionsContainer;
 
@@ -857,6 +841,8 @@ class ClausulaModule extends Module {
             }
           } else if (target.classList.contains('ql-clausula-conversation')) {
             this.handleConversation(item);
+          } else if (target.classList.contains('ql-clausula-review')) {
+            this.options.onClauseReview?.(this.buildConversationContext(item));
           }
         });
       }
@@ -949,19 +935,27 @@ class ClausulaModule extends Module {
     const callback = this.options.onConversation;
     if (!callback) return;
 
+    callback(this.buildConversationContext(blot));
+  }
+
+  /**
+   * Monta o contexto de conversa/revisão de uma cláusula — usado tanto pelo
+   * botão de comentário quanto pelo de revisão por IA, que compartilham a
+   * mesma forma de âncora (tipo, texto, domNode, autor, clausulaId).
+   */
+  private buildConversationContext(blot: any): ConversationContext {
     const domNode = blot.domNode as HTMLElement;
     const type = domNode.getAttribute('data-clausula-type') as ClausulaType;
     const uiNode = domNode.querySelector('.ql-ui');
     const text = domNode.textContent?.replace(uiNode?.textContent || '', '').trim() || '';
 
-    const context: ConversationContext = {
+    return {
       type,
       text,
       domNode,
       currentUser: this.options.currentUser,
+      clausulaId: domNode.getAttribute('data-clausula-id') || undefined,
     };
-
-    callback(context);
   }
 
   private setAgreed(blot: any, user: string, agree: boolean) {
