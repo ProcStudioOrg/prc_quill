@@ -21,7 +21,17 @@
     "dev": "vite demo",
     "build": "vite build && tsc --emitDeclarationOnly && cp src/styles/clausula.css dist/quill-clausula.css",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prepare": "npm run build",
+    "prepublishOnly": "npm test && npm run build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ProcStudioOrg/prc_quill.git"
+  },
+  "homepage": "https://github.com/ProcStudioOrg/prc_quill#readme",
+  "bugs": {
+    "url": "https://github.com/ProcStudioOrg/prc_quill/issues"
   },
   "peerDependencies": {
     "quill": "^2.0.0"

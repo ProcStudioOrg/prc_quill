@@ -2,6 +2,15 @@
 
 Brazilian legal document formatting module for [Quill 2](https://quilljs.com) — auto-numbered **Cláusulas**, **Parágrafos**, **Incisos**, and **Alíneas**, plus contract **Partes** (CONTRATANTE/CONTRATADO), **OBJETO**, signature blocks, and per-clause Lock / Agree / Disagree workflow.
 
+Also ships:
+
+- **Markdown import** (`importMarkdown`) — AI-generated legal Markdown → Delta with live clause numbering
+- **Markdown/HTML export** (`exportMarkdown` / `exportHTML`) — numbering labels materialized; MD is pandoc-friendly for DOCX pipelines
+- **Ghost Cut** — non-destructive Ctrl+X ([Textualize's idea](https://ishmael.textualize.io/blog/ghost-cut/)): the selection fades instead of being deleted; Ctrl+V moves it atomically (single undo); Esc cancels
+- **Clause organizer** — floating drag handle to reorder whole clause blocks (parent + children)
+- **Word-style spacing** — `lineheight` and `spacing` (space-after) block formats
+- Table export support (Quill 2's table module → pipe tables in MD, `<table>` in HTML)
+
 ## Installation
 
 ```sh
@@ -69,11 +78,36 @@ Tab / Shift+Tab promote and demote clause levels.
 
 Change `module.options` at runtime and call `module.renumber()` to reformat.
 
+## Import / Export
+
+```js
+import { importMarkdown, exportMarkdown, exportHTML } from 'quill-clausula';
+
+// AI-generated legal Markdown -> Delta with clausula attributes
+quill.setContents(importMarkdown(aiMarkdown));
+
+// Delta -> pandoc-friendly Markdown / clean HTML (numbering materialized)
+const module = quill.getModule('clausula');
+const md = module.exportMarkdown();   // pipe into `pandoc -o contrato.docx`
+const html = module.exportHTML();     // print / PDF / read-only display
+```
+
+`importMarkdown` recognizes the patterns LLMs produce for Brazilian legal
+documents (`## CLÁUSULA PRIMEIRA — ...`, `1.1`, `§1º`, `Parágrafo Único.`,
+`I —`, `a)`, `CONTRATANTE:`, `OBJETO:`) and STRIPS the numbering labels — the
+module re-materializes them, so numbering never goes stale in the editor.
+
 ## Persistence
 
 Save and restore documents with **deltas only** (`quill.getContents()` / `quill.setContents()`).
 
-> **Warning:** numbering labels ("CLÁUSULA PRIMEIRA — ", "1.1", "§1º") are presentation-only UI nodes. `quill.getSemanticHTML()` omits them, and saving `root.innerHTML` duplicates them on reload. If you need print/PDF HTML with numbering, render it from the delta.
+> **Warning:** numbering labels ("CLÁUSULA PRIMEIRA — ", "1.1", "§1º") are presentation-only UI nodes. `quill.getSemanticHTML()` omits them, and saving `root.innerHTML` duplicates them on reload. For print/PDF HTML with numbering use `exportHTML()`; for DOCX use `exportMarkdown()` + pandoc.
+
+## Editing UX
+
+- **Ghost Cut**: Ctrl+X fades the selection (nothing is deleted, clipboard untouched, no undo entry); Ctrl+V moves it to the cursor as ONE undoable operation; Esc cancels. Full-line cuts carry the line format, so cutting a cláusula never leaves an orphaned number. Traditional cut = Ctrl+C + Backspace.
+- **Clause organizer**: hover a cláusula and a ⋮⋮ handle appears on the left; drag it to move the whole block (cláusula + children) — numbering follows.
+- **Tab / Shift+Tab** promote and demote clause levels; `destroy()` detaches everything for SPA unmounting.
 
 ## Options
 
@@ -83,6 +117,7 @@ Save and restore documents with **deltas only** (`quill.getContents()` / `quill.
 | `users` | — | All users that must agree before Sign enables |
 | `showActions` | `true` | Per-clause Lock/Agree/Disagree/Conversation buttons |
 | `showFloatingBar` | `true` | Global action bar (Agree All, Lock All, Sign…) |
+| `showDragHandle` | `true` | Floating drag handle to reorder clause blocks |
 | `onJudge` / `onShare` / `onSign` / `onConversation` | — | Callbacks for the corresponding buttons |
 
 ## Development
