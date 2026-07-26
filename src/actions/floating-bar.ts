@@ -29,12 +29,12 @@ const BAR_SPECS: Record<
   FloatingBarButtonName,
   { className: string; title: string; svg: string; key: keyof FloatingBarCallbacks }
 > = {
-  'agree-all': { className: 'ql-floating-agree-all', title: 'Agree to All', svg: AGREE_ALL_SVG, key: 'onAgreeAll' },
-  'disagree-all': { className: 'ql-floating-disagree-all', title: 'Disagree to All', svg: DISAGREE_ALL_SVG, key: 'onDisagreeAll' },
-  'lock-all': { className: 'ql-floating-lock-all', title: 'Lock All', svg: LOCK_ALL_SVG, key: 'onLockAll' },
-  judge: { className: 'ql-floating-judge', title: 'AI Judge', svg: JUDGE_SVG, key: 'onJudge' },
-  share: { className: 'ql-floating-share', title: 'Share', svg: SHARE_SVG, key: 'onShare' },
-  sign: { className: 'ql-floating-sign', title: 'Sign Contract', svg: SIGN_SVG, key: 'onSign' },
+  'agree-all': { className: 'ql-floating-agree-all', title: 'Aprovar tudo', svg: AGREE_ALL_SVG, key: 'onAgreeAll' },
+  'disagree-all': { className: 'ql-floating-disagree-all', title: 'Reprovar tudo', svg: DISAGREE_ALL_SVG, key: 'onDisagreeAll' },
+  'lock-all': { className: 'ql-floating-lock-all', title: 'Bloquear tudo', svg: LOCK_ALL_SVG, key: 'onLockAll' },
+  judge: { className: 'ql-floating-judge', title: 'Parecer da IA', svg: JUDGE_SVG, key: 'onJudge' },
+  share: { className: 'ql-floating-share', title: 'Compartilhar', svg: SHARE_SVG, key: 'onShare' },
+  sign: { className: 'ql-floating-sign', title: 'Assinar', svg: SIGN_SVG, key: 'onSign' },
 };
 
 export function createFloatingBar(

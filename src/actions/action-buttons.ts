@@ -12,10 +12,10 @@ const ACTION_SPECS: Record<
   ClausulaActionName,
   { className: string; title: string; svg: string }
 > = {
-  lock: { className: 'ql-clausula-lock', title: 'Lock', svg: LOCK_SVG },
-  agree: { className: 'ql-clausula-agree', title: 'Agree', svg: AGREE_SVG },
-  disagree: { className: 'ql-clausula-disagree', title: 'Disagree', svg: DISAGREE_SVG },
-  conversation: { className: 'ql-clausula-conversation', title: 'Conversation', svg: CONVERSATION_SVG },
+  lock: { className: 'ql-clausula-lock', title: 'Bloquear', svg: LOCK_SVG },
+  agree: { className: 'ql-clausula-agree', title: 'Aprovar', svg: AGREE_SVG },
+  disagree: { className: 'ql-clausula-disagree', title: 'Reprovar', svg: DISAGREE_SVG },
+  conversation: { className: 'ql-clausula-conversation', title: 'Comentar', svg: CONVERSATION_SVG },
   review: { className: 'ql-clausula-review', title: 'Revisar com IA', svg: REVIEW_SVG },
 };
 
