@@ -754,3 +754,81 @@
   opacity: 0.35;
   transition: opacity 0.15s ease;
 }
+
+/* ══════════════════════════════════════════════
+   Word-style spacing pickers (toolbar)
+   ══════════════════════════════════════════════ */
+
+.ql-snow .ql-picker.ql-lineheight {
+  width: 62px;
+}
+
+.ql-snow .ql-picker.ql-lineheight .ql-picker-label::before {
+  content: '↕ —';
+}
+
+.ql-snow .ql-picker.ql-lineheight .ql-picker-label[data-value]::before {
+  content: '↕ ' attr(data-value);
+}
+
+.ql-snow .ql-picker.ql-lineheight .ql-picker-item::before {
+  content: attr(data-value);
+}
+
+.ql-snow .ql-picker.ql-lineheight .ql-picker-item:not([data-value])::before {
+  content: 'Padrão';
+}
+
+.ql-snow .ql-picker.ql-spacing {
+  width: 68px;
+}
+
+.ql-snow .ql-picker.ql-spacing .ql-picker-label::before {
+  content: '¶ —';
+}
+
+.ql-snow .ql-picker.ql-spacing .ql-picker-label[data-value]::before {
+  content: '¶ ' attr(data-value);
+}
+
+.ql-snow .ql-picker.ql-spacing .ql-picker-item::before {
+  content: attr(data-value);
+}
+
+.ql-snow .ql-picker.ql-spacing .ql-picker-item:not([data-value])::before {
+  content: 'Padrão';
+}
+
+/* ══════════════════════════════════════════════
+   Table toolbar button + basic table styling
+   ══════════════════════════════════════════════ */
+
+.ql-snow .ql-table {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  width: auto !important;
+  padding: 3px 8px !important;
+  border-radius: 4px;
+}
+
+.ql-snow .ql-table::after {
+  content: 'Tabela';
+  font-size: 13px;
+}
+
+.ql-snow .ql-table:hover {
+  background: rgba(44, 62, 80, 0.07);
+}
+
+.ql-editor table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.75em 0;
+}
+
+.ql-editor td {
+  border: 1px solid #c9c1b4;
+  padding: 0.35em 0.6em;
+  vertical-align: top;
+}

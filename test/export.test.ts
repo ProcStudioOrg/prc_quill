@@ -122,6 +122,37 @@ describe('exportHTML', () => {
     expect(html).toContain('TESTEMUNHAS:');
   });
 
+  it('exports table cells as a pipe table (MD) and <table> (HTML)', () => {
+    const tableDelta = {
+      ops: [
+        { insert: 'Sócio\n', attributes: { table: 'row-1' } },
+        { insert: 'Quotas\n', attributes: { table: 'row-1' } },
+        { insert: 'João\n', attributes: { table: 'row-2' } },
+        { insert: '500 | 50%\n', attributes: { table: 'row-2' } },
+        { insert: 'depois\n' },
+      ],
+    };
+    const md = exportMarkdown(tableDelta, DEFAULT_OPTIONS);
+    expect(md).toContain('| Sócio | Quotas |');
+    expect(md).toContain('| --- | --- |');
+    expect(md).toContain('| João | 500 \\| 50% |'); // pipes escaped inside cells
+
+    const html = exportHTML(tableDelta, DEFAULT_OPTIONS);
+    expect(html).toContain('<table class="qc-table">');
+    expect(html).toContain('<tr><td>Sócio</td><td>Quotas</td></tr>');
+  });
+
+  it('exports Word-style spacing as inline styles (HTML)', () => {
+    const spacedDelta = {
+      ops: [
+        { insert: 'texto espaçado' },
+        { insert: '\n', attributes: { lineheight: '1.5', spacing: '1em' } },
+      ],
+    };
+    const html = exportHTML(spacedDelta, DEFAULT_OPTIONS);
+    expect(html).toContain('style="line-height:1.5;margin-bottom:1em"');
+  });
+
   it('escapes HTML in content', () => {
     const evil = {
       ops: [{ insert: '<script>alert(1)</script>\n', attributes: { clausula: 'clausula' } }],

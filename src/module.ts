@@ -9,6 +9,7 @@ import AssinaturaEmbed from './blots/assinatura-embed.js';
 import LockedAttribute from './formats/locked.js';
 import AgreedAttribute from './formats/agreed.js';
 import GhostAttribute from './formats/ghost.js';
+import { LineHeightAttribute, ParagraphSpacingAttribute } from './formats/spacing.js';
 import { GhostCut } from './actions/ghost-cut.js';
 import { DragOrganizer } from './actions/drag-organizer.js';
 import { buildMoveOps } from './actions/move-delta.js';
@@ -77,6 +78,8 @@ class ClausulaModule extends Module {
     Quill.register(LockedAttribute, true);
     Quill.register(AgreedAttribute, true);
     Quill.register(GhostAttribute, true);
+    Quill.register(LineHeightAttribute, true);
+    Quill.register(ParagraphSpacingAttribute, true);
   }
 
   constructor(quill: any, options: Partial<ClausulaModuleOptions>) {

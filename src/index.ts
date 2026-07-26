@@ -10,6 +10,7 @@ import AssinaturaEmbed from './blots/assinatura-embed.js';
 import LockedAttribute from './formats/locked.js';
 import AgreedAttribute from './formats/agreed.js';
 import GhostAttribute from './formats/ghost.js';
+import { LineHeightAttribute, ParagraphSpacingAttribute } from './formats/spacing.js';
 // NOTE: the stylesheet is intentionally NOT imported here — a CSS import
 // would leak into the emitted index.d.ts and break consumers that check
 // library types. The build copies it to dist/quill-clausula.css; consumers
@@ -33,7 +34,10 @@ export {
   LockedAttribute,
   AgreedAttribute,
   GhostAttribute,
+  LineHeightAttribute,
+  ParagraphSpacingAttribute,
 };
+export { LINE_HEIGHTS, PARAGRAPH_SPACINGS } from './formats/spacing.js';
 export type {
   ClausulaType,
   ClausulaFormat,

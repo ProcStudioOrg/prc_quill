@@ -43,7 +43,9 @@ export interface ExportSegment {
 }
 
 export interface ExportLine {
-  kind: 'clausula' | 'parte' | 'objeto' | 'assinatura' | 'text';
+  kind: 'clausula' | 'parte' | 'objeto' | 'assinatura' | 'table-cell' | 'text';
+  /** Row identifier when kind is 'table-cell' (cells of the same row share it) */
+  tableRow?: string;
   clausulaType?: ClausulaType;
   parteType?: ParteType;
   /** Materialized numbering/prefix label ('' when not applicable) */
@@ -54,6 +56,9 @@ export interface ExportLine {
   locked?: boolean;
   agreed?: Record<string, boolean>;
   assinatura?: AssinaturaConfig;
+  /** Word-style spacing (CSS values), when set on the line */
+  lineHeight?: string;
+  spacingAfter?: string;
 }
 
 const INLINE_KEYS = ['bold', 'italic', 'underline'] as const;
@@ -101,6 +106,8 @@ export function parseDeltaToLines(
     if (attributes?.agreed && typeof attributes.agreed === 'object') {
       base.agreed = attributes.agreed;
     }
+    if (typeof attributes?.lineheight === 'string') base.lineHeight = attributes.lineheight;
+    if (typeof attributes?.spacing === 'string') base.spacingAfter = attributes.spacing;
     if (attributes?.clausula) {
       base.kind = 'clausula';
       base.clausulaType = attributes.clausula as ClausulaType;
@@ -109,6 +116,9 @@ export function parseDeltaToLines(
       base.parteType = attributes.parte as ParteType;
     } else if (attributes?.objeto) {
       base.kind = 'objeto';
+    } else if (attributes?.table) {
+      base.kind = 'table-cell';
+      base.tableRow = String(attributes.table);
     }
     lines.push(base);
     segments = [];
@@ -161,6 +171,23 @@ export function parseDeltaToLines(
   }
 
   return lines;
+}
+
+/** Groups a run of consecutive table-cell lines into rows (cells sharing a row id). */
+function groupTableRows(cells: ExportLine[]): ExportLine[][] {
+  const rows: ExportLine[][] = [];
+  let currentRow: ExportLine[] = [];
+  let currentId: string | undefined;
+  for (const cell of cells) {
+    if (cell.tableRow !== currentId && currentRow.length > 0) {
+      rows.push(currentRow);
+      currentRow = [];
+    }
+    currentId = cell.tableRow;
+    currentRow.push(cell);
+  }
+  if (currentRow.length > 0) rows.push(currentRow);
+  return rows;
 }
 
 /** Signature lines derived from the parsed parte lines (name = text before first comma). */
@@ -234,7 +261,27 @@ export function exportMarkdown(
   const signatures = signatureLinesFrom(lines);
   const blocks: string[] = [];
 
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    // Consume a run of table cells as one pandoc pipe table
+    if (line.kind === 'table-cell') {
+      let j = i;
+      while (j < lines.length && lines[j].kind === 'table-cell') j++;
+      const rows = groupTableRows(lines.slice(i, j));
+      const rowToMd = (row: ExportLine[]) =>
+        `| ${row
+          .map((c) => lineTextToMarkdown(c).replace(/\|/g, '\\|'))
+          .join(' | ')} |`;
+      const width = Math.max(...rows.map((r) => r.length));
+      const separator = `|${' --- |'.repeat(width)}`;
+      blocks.push(
+        [rowToMd(rows[0]), separator, ...rows.slice(1).map(rowToMd)].join('\n'),
+      );
+      i = j - 1;
+      continue;
+    }
+
     const md = lineTextToMarkdown(line);
     switch (line.kind) {
       case 'clausula': {
@@ -288,25 +335,32 @@ function lineToHtml(line: ExportLine, signatures: SignatureLine[]): string {
   const label = line.label
     ? `<span class="qc-label">${escapeHtml(line.label)}</span>`
     : '';
+  const styles = [
+    line.lineHeight ? `line-height:${line.lineHeight}` : '',
+    line.spacingAfter ? `margin-bottom:${line.spacingAfter}` : '',
+  ]
+    .filter(Boolean)
+    .join(';');
   const flags = [
     line.locked ? ' data-locked="true"' : '',
     line.agreed ? ` data-agreed='${escapeHtml(JSON.stringify(line.agreed))}'` : '',
+    styles ? ` style="${styles}"` : '',
   ].join('');
 
   switch (line.kind) {
     case 'clausula':
       return `<p class="qc-clausula qc-${line.clausulaType}"${flags}>${label}${content}</p>`;
     case 'parte':
-      return `<p class="qc-parte" data-parte-type="${line.parteType}">${label}${content}</p>`;
+      return `<p class="qc-parte" data-parte-type="${line.parteType}"${flags}>${label}${content}</p>`;
     case 'objeto':
-      return `<p class="qc-objeto">${label}${content}</p>`;
+      return `<p class="qc-objeto"${flags}>${label}${content}</p>`;
     case 'assinatura':
       return `<div class="qc-assinatura ql-assinatura-block">${renderAssinatura(
         signatures,
         line.assinatura || {},
       )}</div>`;
     default:
-      return line.text.trim() ? `<p class="qc-text">${content}</p>` : '';
+      return line.text.trim() ? `<p class="qc-text"${flags}>${content}</p>` : '';
   }
 }
 
@@ -322,9 +376,32 @@ export function exportHTML(
 ): string {
   const lines = parseDeltaToLines(delta, options);
   const signatures = signatureLinesFrom(lines);
-  const body = lines
-    .map((line) => lineToHtml(line, signatures))
-    .filter(Boolean)
-    .join('\n');
-  return `<div class="qc-document">\n${body}\n</div>`;
+  const parts: string[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    // Consume a run of table cells as one <table>
+    if (line.kind === 'table-cell') {
+      let j = i;
+      while (j < lines.length && lines[j].kind === 'table-cell') j++;
+      const rows = groupTableRows(lines.slice(i, j));
+      const rowsHtml = rows
+        .map(
+          (row) =>
+            `<tr>${row
+              .map((c) => `<td>${c.segments.map(segmentToHtml).join('')}</td>`)
+              .join('')}</tr>`,
+        )
+        .join('\n');
+      parts.push(`<table class="qc-table"><tbody>\n${rowsHtml}\n</tbody></table>`);
+      i = j - 1;
+      continue;
+    }
+
+    const html = lineToHtml(line, signatures);
+    if (html) parts.push(html);
+  }
+
+  return `<div class="qc-document">\n${parts.join('\n')}\n</div>`;
 }

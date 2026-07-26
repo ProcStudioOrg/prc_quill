@@ -28,9 +28,21 @@ const quill = new Quill('#editor-container', {
         ['objeto', 'assinatura'],
         ['bold', 'italic', 'underline'],
         [{ list: 'ordered' }, { list: 'bullet' }],
+        [
+          { lineheight: ['1', '1.15', '1.5', '2', '2.5', '3', false] },
+          { spacing: ['0em', '0.5em', '1em', '1.5em', '2em', false] },
+        ],
+        ['table'],
         ['clean'],
       ],
+      handlers: {
+        table(this: { quill: Quill }) {
+          const table = this.quill.getModule('table') as any;
+          if (table) table.insertTable(3, 3);
+        },
+      },
     },
+    table: true,
     clausula: {
       clausulaFormat: 'extenso',
       subclausulaFormat: 'dotted',
