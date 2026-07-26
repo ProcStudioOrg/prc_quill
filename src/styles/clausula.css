@@ -679,3 +679,78 @@
 .ql-snow .ql-assinatura:hover {
   background: rgba(44, 62, 80, 0.07);
 }
+
+/* ══════════════════════════════════════════════
+   Ghost Cut — faded, inert content awaiting paste
+   ══════════════════════════════════════════════ */
+
+.ql-ghost-true {
+  opacity: 0.35;
+  filter: grayscale(0.5);
+  text-decoration: none;
+  user-select: none;
+  transition: opacity 0.18s ease;
+}
+
+/* ══════════════════════════════════════════════
+   Clause organizer — floating drag handle
+   ══════════════════════════════════════════════ */
+
+.ql-container {
+  position: relative;
+}
+
+.ql-clausula-drag-handle {
+  position: absolute;
+  z-index: 20;
+  display: none;
+  padding: 4px 3px;
+  color: #9a9186;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 4px;
+  cursor: grab;
+  line-height: 0;
+  touch-action: none;
+  transition: color 0.15s, background 0.15s;
+}
+
+.ql-clausula-drag-handle.visible {
+  display: block;
+}
+
+.ql-clausula-drag-handle:hover {
+  color: #2c3e50;
+  background: #fff;
+}
+
+.ql-clausula-dragging,
+.ql-clausula-dragging .ql-clausula-drag-handle {
+  cursor: grabbing;
+}
+
+.ql-clausula-dragging .ql-editor {
+  user-select: none;
+}
+
+.ql-clausula-drop-indicator {
+  position: absolute;
+  z-index: 19;
+  left: 1.5rem;
+  right: 1.5rem;
+  height: 2px;
+  border-radius: 1px;
+  background: #2c7be5;
+  box-shadow: 0 0 0 1px rgba(44, 123, 229, 0.25);
+  display: none;
+  pointer-events: none;
+}
+
+.ql-clausula-drop-indicator.visible {
+  display: block;
+}
+
+.ql-drag-source {
+  opacity: 0.35;
+  transition: opacity 0.15s ease;
+}

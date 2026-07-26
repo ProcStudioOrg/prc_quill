@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "description": "Brazilian legal document formatting module for Quill — auto-numbered Cláusulas, Parágrafos, Incisos, and Alíneas",
   "type": "module",
-  "main": "dist/quill-clausula.js",
+  "main": "dist/quill-clausula.cjs",
   "module": "dist/quill-clausula.mjs",
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/quill-clausula.mjs",
-      "require": "./dist/quill-clausula.js",
-      "types": "./dist/index.d.ts"
+      "require": "./dist/quill-clausula.cjs"
     },
     "./dist/quill-clausula.css": "./dist/quill-clausula.css"
   },
@@ -19,7 +19,7 @@
   ],
   "scripts": {
     "dev": "vite demo",
-    "build": "vite build && tsc --emitDeclarationOnly",
+    "build": "vite build && tsc --emitDeclarationOnly && cp src/styles/clausula.css dist/quill-clausula.css",
     "test": "vitest run",
     "test:watch": "vitest"
   },

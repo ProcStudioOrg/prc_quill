@@ -1,0 +1,133 @@
+import { describe, it, expect } from 'vitest';
+import { exportMarkdown, exportHTML, parseDeltaToLines } from '../src/export/exporter.js';
+import { DEFAULT_OPTIONS } from '../src/types.js';
+
+const sampleDelta = {
+  ops: [
+    {
+      insert: 'João da Silva, brasileiro, casado, empresário\n',
+      attributes: { parte: 'contratante' },
+    },
+    {
+      insert: 'Maria Oliveira, brasileira, solteira, advogada\n',
+      attributes: { parte: 'contratado' },
+    },
+    { insert: 'Prestação de serviços\n', attributes: { objeto: 'true' } },
+    { insert: 'Do Objeto\n', attributes: { clausula: 'clausula' } },
+    { insert: 'O contrato tem por objeto X.\n', attributes: { clausula: 'subclausula' } },
+    { insert: 'Vigência de 12 meses.\n', attributes: { clausula: 'paragrafo' } },
+    { insert: 'Em parcelas mensais\n', attributes: { clausula: 'inciso' } },
+    { insert: 'mediante depósito\n', attributes: { clausula: 'alinea' } },
+    { insert: 'Do Preço\n', attributes: { clausula: 'clausula', locked: 'true' } },
+    { insert: 'Texto com ' },
+    { insert: 'negrito', attributes: { bold: true } },
+    { insert: ' e ' },
+    { insert: 'itálico', attributes: { italic: true } },
+    { insert: '\n', attributes: { clausula: 'subclausula' } },
+    {
+      insert: {
+        assinatura: { local: 'São Paulo/SP', dataAssinatura: '1 de março de 2026', testemunhas: 1 },
+      },
+    },
+    { insert: '\n' },
+  ],
+};
+
+describe('parseDeltaToLines', () => {
+  it('materializes clausula, parte, and objeto labels', () => {
+    const lines = parseDeltaToLines(sampleDelta, DEFAULT_OPTIONS);
+
+    expect(lines[0]).toMatchObject({ kind: 'parte', label: 'CONTRATANTE: ' });
+    expect(lines[1]).toMatchObject({ kind: 'parte', label: 'CONTRATADO: ' });
+    expect(lines[2]).toMatchObject({ kind: 'objeto', label: 'OBJETO: ' });
+    expect(lines[3]).toMatchObject({
+      kind: 'clausula',
+      clausulaType: 'clausula',
+      label: 'CLÁUSULA PRIMEIRA — ',
+    });
+    expect(lines[4]).toMatchObject({ label: '1.1 ' });
+    expect(lines[5]).toMatchObject({ label: 'Parágrafo Único. ' });
+    expect(lines[6]).toMatchObject({ label: 'I — ' });
+    expect(lines[7]).toMatchObject({ label: 'a) ' });
+    expect(lines[8]).toMatchObject({ label: 'CLÁUSULA SEGUNDA — ', locked: true });
+  });
+
+  it('captures inline formatting as segments', () => {
+    const lines = parseDeltaToLines(sampleDelta, DEFAULT_OPTIONS);
+    const formatted = lines.find((l) => l.text.includes('negrito'))!;
+    expect(formatted.segments).toEqual([
+      { text: 'Texto com ' },
+      { text: 'negrito', bold: true },
+      { text: ' e ' },
+      { text: 'itálico', italic: true },
+    ]);
+  });
+
+  it('captures the assinatura embed with its config', () => {
+    const lines = parseDeltaToLines(sampleDelta, DEFAULT_OPTIONS);
+    const assinatura = lines.find((l) => l.kind === 'assinatura')!;
+    expect(assinatura.assinatura).toMatchObject({ local: 'São Paulo/SP', testemunhas: 1 });
+  });
+});
+
+describe('exportMarkdown', () => {
+  const md = exportMarkdown(sampleDelta, DEFAULT_OPTIONS);
+
+  it('includes materialized numbering', () => {
+    expect(md).toContain('## CLÁUSULA PRIMEIRA — Do Objeto');
+    expect(md).toContain('**1.1** O contrato tem por objeto X.');
+    expect(md).toContain('**Parágrafo Único.** Vigência de 12 meses.');
+    expect(md).toContain('I — Em parcelas mensais');
+    expect(md).toContain('a\\) mediante depósito'); // escaped: avoids pandoc fancy_lists
+  });
+
+  it('includes partes and objeto with labels', () => {
+    expect(md).toContain('**CONTRATANTE:** João da Silva');
+    expect(md).toContain('**CONTRATADO:** Maria Oliveira');
+    expect(md).toContain('**OBJETO:** Prestação de serviços');
+  });
+
+  it('renders inline formatting', () => {
+    expect(md).toContain('**negrito**');
+    expect(md).toContain('*itálico*');
+  });
+
+  it('renders the signature block from partes', () => {
+    expect(md).toContain('São Paulo/SP, 1 de março de 2026');
+    expect(md).toContain('João da Silva\nCONTRATANTE');
+    expect(md).toContain('Maria Oliveira\nCONTRATADO');
+    expect(md).toContain('Testemunha 1');
+    expect(md).not.toContain('Testemunha 2'); // config asked for 1
+  });
+});
+
+describe('exportHTML', () => {
+  const html = exportHTML(sampleDelta, DEFAULT_OPTIONS);
+
+  it('includes labels as real text content', () => {
+    expect(html).toContain('CLÁUSULA PRIMEIRA — ');
+    expect(html).toContain('<span class="qc-label">1.1 </span>');
+    expect(html).toContain('Parágrafo Único. ');
+  });
+
+  it('preserves lock metadata and inline formatting', () => {
+    expect(html).toContain('data-locked="true"');
+    expect(html).toContain('<strong>negrito</strong>');
+    expect(html).toContain('<em>itálico</em>');
+  });
+
+  it('renders the signature block', () => {
+    expect(html).toContain('ql-assinatura-block');
+    expect(html).toContain('João da Silva');
+    expect(html).toContain('TESTEMUNHAS:');
+  });
+
+  it('escapes HTML in content', () => {
+    const evil = {
+      ops: [{ insert: '<script>alert(1)</script>\n', attributes: { clausula: 'clausula' } }],
+    };
+    const out = exportHTML(evil, DEFAULT_OPTIONS);
+    expect(out).not.toContain('<script>');
+    expect(out).toContain('&lt;script&gt;');
+  });
+});

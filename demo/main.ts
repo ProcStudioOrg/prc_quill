@@ -1,5 +1,6 @@
 import Quill from 'quill';
 import 'quill/dist/quill.snow.css';
+import '../src/styles/clausula.css';
 import { register } from '../src/index.js';
 
 register();
@@ -136,21 +137,44 @@ const sampleDelta = {
 
 quill.setContents(sampleDelta as any);
 
-// Delta viewer toggle
-const deltaToggle = document.getElementById('delta-toggle')!;
-const deltaOutput = document.getElementById('delta-output')!;
+// Expose for debugging in the browser console
+(window as any).quill = quill;
 
-deltaToggle.addEventListener('click', () => {
-  const open = deltaOutput.classList.toggle('open');
-  deltaToggle.setAttribute('aria-expanded', String(open));
-  if (open) updateDelta();
-});
+// Output viewers (Delta JSON / Markdown / HTML export)
+const clausulaModule = () => quill.getModule('clausula') as any;
 
-function updateDelta() {
-  deltaOutput.textContent = JSON.stringify(quill.getContents(), null, 2);
+const viewers: Array<{ toggle: HTMLElement; output: HTMLElement; render: () => string }> = [
+  {
+    toggle: document.getElementById('delta-toggle')!,
+    output: document.getElementById('delta-output')!,
+    render: () => JSON.stringify(quill.getContents(), null, 2),
+  },
+  {
+    toggle: document.getElementById('md-toggle')!,
+    output: document.getElementById('md-output')!,
+    render: () => clausulaModule().exportMarkdown(),
+  },
+  {
+    toggle: document.getElementById('html-toggle')!,
+    output: document.getElementById('html-output')!,
+    render: () => clausulaModule().exportHTML(),
+  },
+];
+
+for (const viewer of viewers) {
+  viewer.toggle.addEventListener('click', () => {
+    const open = viewer.output.classList.toggle('open');
+    viewer.toggle.setAttribute('aria-expanded', String(open));
+    if (open) viewer.output.textContent = viewer.render();
+  });
 }
+
 quill.on('text-change', () => {
-  if (deltaOutput.classList.contains('open')) updateDelta();
+  for (const viewer of viewers) {
+    if (viewer.output.classList.contains('open')) {
+      viewer.output.textContent = viewer.render();
+    }
+  }
 });
 
 // Format config controls

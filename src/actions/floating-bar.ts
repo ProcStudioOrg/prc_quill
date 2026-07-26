@@ -132,10 +132,17 @@ export function isContractFullyAgreed(
 ): boolean {
   if (users.length === 0 || allItems.length === 0) return false;
 
-  // Only check leaf items (non-parent clausula items that hold content)
-  const leafItems = allItems.filter((el) => {
+  // Only check leaf items: non-parent items, plus parent clausulas that
+  // have no children (otherwise a contract of only top-level clausulas
+  // could never be fully agreed).
+  const isParent = (el: HTMLElement) => {
     const type = el.getAttribute('data-clausula-type') as ClausulaType | null;
-    return type ? HIERARCHY[type] !== 0 : true;
+    return type ? HIERARCHY[type] === 0 : false;
+  };
+  const leafItems = allItems.filter((el, i) => {
+    if (!isParent(el)) return true;
+    const next = allItems[i + 1];
+    return next === undefined || isParent(next); // childless parent is a leaf
   });
 
   if (leafItems.length === 0) return false;

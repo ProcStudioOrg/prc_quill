@@ -107,6 +107,19 @@ describe('Counter — computeIndices', () => {
     expect(result[6]).toMatchObject({ type: 'alinea', index: 3 });
   });
 
+  it('does not reset parágrafo count when a subcláusula intervenes (parágrafos belong to the cláusula)', () => {
+    const items = [
+      makeItem('clausula'),
+      makeItem('paragrafo'),
+      makeItem('subclausula'),
+      makeItem('paragrafo'),
+    ];
+    const result = computeIndices(items);
+
+    expect(result[1]).toMatchObject({ type: 'paragrafo', index: 1, isUnico: false });
+    expect(result[3]).toMatchObject({ type: 'paragrafo', index: 2, isUnico: false });
+  });
+
   it('resets inciso count when a new parágrafo starts', () => {
     const items = [
       makeItem('clausula'),

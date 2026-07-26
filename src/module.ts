@@ -8,6 +8,10 @@ import ObjetoContainer from './blots/objeto-container.js';
 import AssinaturaEmbed from './blots/assinatura-embed.js';
 import LockedAttribute from './formats/locked.js';
 import AgreedAttribute from './formats/agreed.js';
+import GhostAttribute from './formats/ghost.js';
+import { GhostCut } from './actions/ghost-cut.js';
+import { DragOrganizer } from './actions/drag-organizer.js';
+import { buildMoveOps } from './actions/move-delta.js';
 import { computeIndices } from './numbering/counter.js';
 import { formatLabel } from './numbering/formatter.js';
 import { computeParteIndices, formatParteLabel } from './partes/partes-counter.js';
@@ -16,6 +20,7 @@ import { renderAssinatura } from './assinatura/assinatura-renderer.js';
 import { clausulaHandler, parteHandler, objetoHandler, assinaturaHandler } from './toolbar/handler.js';
 import { AUTOFILL_PREFIX, matchTrigger, matchExtraTrigger } from './autofill.js';
 import { PROMOTE_ORDER, HIERARCHY, DEFAULT_OPTIONS } from './types.js';
+import { exportMarkdown, exportHTML } from './export/exporter.js';
 import { createActionButtons, syncButtonState } from './actions/action-buttons.js';
 import { createFloatingBar, createUndoModal, isContractFullyAgreed } from './actions/floating-bar.js';
 import type { ClausulaModuleOptions, ClausulaType, ConversationContext } from './types.js';
@@ -28,7 +33,38 @@ class ClausulaModule extends Module {
 
   options: ClausulaModuleOptions;
   private renumberScheduled = false;
+  private rafId: number | null = null;
+  private destroyed = false;
   private floatingBar: HTMLElement | null = null;
+  private ghostCut: GhostCut | null = null;
+  private dragOrganizer: DragOrganizer | null = null;
+
+  // Named handlers so destroy() can detach them
+  private textChangeRenumber = () => this.scheduleRenumber();
+  private lockedRevertHandler = (delta: any, oldDelta: any, source: string) => {
+    if (source !== Sources.USER) return;
+    if (this.doesDeltaTouchLockedLine(delta, oldDelta)) {
+      // API source: the host sees the revert via text-change, and this
+      // listener only reacts to USER deltas so it cannot re-enter itself.
+      const inverse = delta.invert(oldDelta);
+      this.quill.updateContents(inverse, Sources.API);
+      const stack = this.quill.history?.stack;
+      if (stack?.undo?.length) stack.undo.pop();
+    }
+  };
+  private beforeInputHandler = (e: InputEvent) => {
+    if (this.isSelectionOnLockedLine()) e.preventDefault();
+  };
+  private pasteHandler = (e: ClipboardEvent) => {
+    if (this.isSelectionOnLockedLine()) {
+      e.preventDefault();
+      return;
+    }
+    this.ghostCut?.handlePaste(e);
+  };
+  private cutHandler = (e: ClipboardEvent) => {
+    this.ghostCut?.handleCut(e);
+  };
 
   static register() {
     Quill.register(ClausulaItem, true);
@@ -40,6 +76,7 @@ class ClausulaModule extends Module {
     Quill.register(AssinaturaEmbed, true);
     Quill.register(LockedAttribute, true);
     Quill.register(AgreedAttribute, true);
+    Quill.register(GhostAttribute, true);
   }
 
   constructor(quill: any, options: Partial<ClausulaModuleOptions>) {
@@ -60,12 +97,21 @@ class ClausulaModule extends Module {
     this.addKeyboardBindings();
 
     // Listen for text changes to trigger renumbering
-    quill.on('text-change', () => {
-      this.scheduleRenumber();
-    });
+    quill.on('text-change', this.textChangeRenumber);
 
-    // Locked-line edit prevention
+    // Locked-line edit prevention + Ghost Cut (cut/paste interception)
+    this.ghostCut = new GhostCut(quill, {
+      isRangeLocked: (index, length) => this.isRangeLocked(index, length),
+    });
     this.addLockedLinePrevention();
+
+    // Clause organizer (drag handle to reorder clause blocks)
+    if (this.options.showDragHandle !== false) {
+      this.dragOrganizer = new DragOrganizer(quill, {
+        getBlocks: () => this.getClausulaBlocks(),
+        moveBlock: (source, boundary) => this.moveClausulaBlock(source, boundary),
+      });
+    }
 
     // Floating action bar
     if (this.options.showFloatingBar !== false) {
@@ -74,6 +120,36 @@ class ClausulaModule extends Module {
 
     // Initial renumber
     this.scheduleRenumber();
+  }
+
+  /**
+   * Detaches all listeners and overlay DOM. Call when unmounting the editor
+   * (SPAs); the module must not be used afterwards.
+   */
+  destroy() {
+    this.destroyed = true;
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.quill.off('text-change', this.textChangeRenumber);
+    this.quill.off('text-change', this.lockedRevertHandler);
+
+    const root = this.quill.root as HTMLElement;
+    root.removeEventListener('beforeinput', this.beforeInputHandler as any, true);
+    root.removeEventListener('paste', this.pasteHandler, true);
+    root.removeEventListener('cut', this.cutHandler, true);
+
+    this.ghostCut?.destroy();
+    this.ghostCut = null;
+    this.dragOrganizer?.destroy();
+    this.dragOrganizer = null;
+    this.floatingBar?.remove();
+    this.floatingBar = null;
+
+    for (const el of root.querySelectorAll('.ql-clausula-actions')) {
+      el.remove();
+    }
   }
 
   /**
@@ -282,6 +358,15 @@ class ClausulaModule extends Module {
       },
     });
 
+    // ── Escape: cancel an active Ghost Cut ──
+    this.prependBinding(keyboard, 'Escape', {
+      key: 'Escape',
+      handler() {
+        // Returns true (propagate) when there was no ghost to cancel
+        return !(self.ghostCut && self.ghostCut.cancel());
+      },
+    });
+
     // ── Autofill: type a trigger word + Space at the start of a plain line ──
     this.prependBinding(keyboard, ' ', {
       key: ' ',
@@ -337,58 +422,82 @@ class ClausulaModule extends Module {
     const root = this.quill.root as HTMLElement;
 
     // beforeinput: block typing on locked lines
-    root.addEventListener(
-      'beforeinput',
-      (e: InputEvent) => {
-        if (this.isSelectionOnLockedLine()) {
-          e.preventDefault();
-        }
-      },
-      true,
-    );
+    root.addEventListener('beforeinput', this.beforeInputHandler as any, true);
 
-    // paste: block paste on locked lines
-    root.addEventListener(
-      'paste',
-      (e: ClipboardEvent) => {
-        if (this.isSelectionOnLockedLine()) {
-          e.preventDefault();
-        }
-      },
-      true,
-    );
+    // paste: block paste on locked lines, then Ghost Cut move
+    root.addEventListener('paste', this.pasteHandler, true);
 
-    // Safety net: undo USER changes that touch locked lines
-    this.quill.on('text-change', (delta: any, _oldDelta: any, source: string) => {
-      if (source !== Sources.USER) return;
-      if (this.doesDeltaTouchLockedLine(delta)) {
-        this.quill.history.undo();
-      }
-    });
+    // cut: Ghost Cut (non-destructive)
+    root.addEventListener('cut', this.cutHandler, true);
+
+    // Safety net: revert USER changes that touch locked lines. The
+    // offending entry is dropped from the undo stack so history stays
+    // consistent.
+    this.quill.on('text-change', this.lockedRevertHandler);
+  }
+
+  private isRangeLocked(index: number, length: number): boolean {
+    const lines = this.quill.getLines(index, Math.max(length, 1)) as any[];
+    return lines.some(
+      (line: any) => line?.domNode?.classList.contains('ql-locked-true'),
+    );
   }
 
   private isSelectionOnLockedLine(): boolean {
     const selection = this.quill.getSelection();
     if (!selection) return false;
-    const [line] = this.quill.getLine(selection.index);
-    if (!line || !line.domNode) return false;
-    return line.domNode.classList.contains('ql-locked-true');
+    return this.isRangeLocked(selection.index, selection.length);
   }
 
-  private doesDeltaTouchLockedLine(delta: any): boolean {
+  /**
+   * Checks the change against the OLD document (via oldDelta attributes),
+   * so it still detects edits that deleted or merged away a locked line.
+   * Line attributes live on the trailing \n of each line in the delta.
+   */
+  private doesDeltaTouchLockedLine(delta: any, oldDelta: any): boolean {
+    // Collect [lineStart, newlineIndex, locked] spans from the old document.
+    const lines: Array<{ start: number; end: number; locked: boolean }> = [];
+    let pos = 0;
+    let lineStart = 0;
+    for (const op of oldDelta.ops) {
+      if (typeof op.insert === 'string') {
+        let from = 0;
+        let nl = op.insert.indexOf('\n');
+        while (nl !== -1) {
+          const newlineIndex = pos + nl;
+          lines.push({
+            start: lineStart,
+            end: newlineIndex,
+            locked: op.attributes?.locked === 'true',
+          });
+          lineStart = newlineIndex + 1;
+          from = nl + 1;
+          nl = op.insert.indexOf('\n', from);
+        }
+        pos += op.insert.length;
+      } else if (op.insert) {
+        pos += 1;
+      }
+    }
+
+    // from/to are INCLUSIVE old-document character positions.
+    const touchesLocked = (from: number, to: number) =>
+      lines.some((l) => l.locked && from <= l.end && to >= l.start);
+
+    // Walk the change and test each affected range against old-doc lines.
     let index = 0;
     for (const op of delta.ops) {
       if (op.retain && !op.attributes) {
         index += op.retain;
-      } else if (op.insert || op.delete || (op.retain && op.attributes)) {
-        const [line] = this.quill.getLine(index);
-        if (line && line.domNode && line.domNode.classList.contains('ql-locked-true')) {
-          return true;
-        }
-        if (op.retain) index += op.retain;
-        else if (op.insert) {
-          index += typeof op.insert === 'string' ? op.insert.length : 1;
-        }
+      } else if (op.delete) {
+        if (touchesLocked(index, index + op.delete - 1)) return true;
+        index += op.delete;
+      } else if (op.retain && op.attributes) {
+        if (touchesLocked(index, index + op.retain - 1)) return true;
+        index += op.retain;
+      } else if (op.insert) {
+        if (touchesLocked(index, index)) return true;
+        // Inserts do not consume old-document positions.
       }
     }
     return false;
@@ -455,6 +564,7 @@ class ClausulaModule extends Module {
 
   private handleGlobalUndo() {
     const doc = this.quill.root.ownerDocument;
+    if (doc.querySelector('.ql-clausula-modal-overlay')) return; // modal already open
     const modal = createUndoModal(
       doc,
       () => {
@@ -462,8 +572,8 @@ class ClausulaModule extends Module {
         const allItems = this.getAllItems();
         for (const item of allItems) {
           const index = this.quill.getIndex(item);
-          this.quill.formatLine(index, 1, 'locked', false, Sources.SILENT);
-          this.quill.formatLine(index, 1, 'agreed', false, Sources.SILENT);
+          this.quill.formatLine(index, 1, 'locked', false, Sources.API);
+          this.quill.formatLine(index, 1, 'agreed', false, Sources.API);
         }
         this.scheduleRenumber();
       },
@@ -480,6 +590,7 @@ class ClausulaModule extends Module {
     for (const item of allItems) {
       const domNode = item.domNode as HTMLElement;
       if (domNode.classList.contains('ql-locked-true')) continue;
+      if (this.isParentWithChildren(item, allItems)) continue; // agreement lives on leaves
       this.setAgreed(item, currentUser, true);
     }
     this.scheduleRenumber();
@@ -493,6 +604,7 @@ class ClausulaModule extends Module {
     for (const item of allItems) {
       const domNode = item.domNode as HTMLElement;
       if (domNode.classList.contains('ql-locked-true')) continue;
+      if (this.isParentWithChildren(item, allItems)) continue; // agreement lives on leaves
       this.setAgreed(item, currentUser, false);
     }
     this.scheduleRenumber();
@@ -508,7 +620,7 @@ class ClausulaModule extends Module {
 
     for (const item of allItems) {
       const index = this.quill.getIndex(item);
-      this.quill.formatLine(index, 1, 'locked', newValue, Sources.SILENT);
+      this.quill.formatLine(index, 1, 'locked', newValue, Sources.API);
     }
     this.scheduleRenumber();
   }
@@ -529,15 +641,33 @@ class ClausulaModule extends Module {
   }
 
   private scheduleRenumber() {
-    if (this.renumberScheduled) return;
+    if (this.renumberScheduled || this.destroyed) return;
     this.renumberScheduled = true;
-    requestAnimationFrame(() => {
+    this.rafId = requestAnimationFrame(() => {
+      this.rafId = null;
       this.renumberScheduled = false;
+      if (this.destroyed) return;
       this.renumber();
       this.renumberPartes();
       this.enforceSingletonObjeto();
       this.syncAssinatura();
     });
+  }
+
+  /**
+   * Exports the current document as pandoc-friendly Markdown with all
+   * numbering labels materialized (suitable for MD → DOCX pipelines).
+   */
+  exportMarkdown(): string {
+    return exportMarkdown(this.quill.getContents(), this.options);
+  }
+
+  /**
+   * Exports the current document as clean HTML with all numbering labels
+   * materialized (suitable for print/PDF/read-only display).
+   */
+  exportHTML(): string {
+    return exportHTML(this.quill.getContents(), this.options);
   }
 
   renumber() {
@@ -563,7 +693,7 @@ class ClausulaModule extends Module {
       if (!info) return;
       const label = formatLabel(info, this.options);
       const uiNode = item.domNode.querySelector('.ql-ui');
-      if (uiNode) {
+      if (uiNode && uiNode.textContent !== label) {
         uiNode.textContent = label;
       }
     });
@@ -588,7 +718,7 @@ class ClausulaModule extends Module {
       if (!info) return;
       const label = formatParteLabel(info);
       const uiNode = item.domNode.querySelector('.ql-ui');
-      if (uiNode) {
+      if (uiNode && uiNode.textContent !== label) {
         uiNode.textContent = label;
       }
     });
@@ -601,7 +731,7 @@ class ClausulaModule extends Module {
     if (allItems.length > 1) {
       for (let i = 1; i < allItems.length; i++) {
         const index = this.quill.getIndex(allItems[i]);
-        this.quill.formatLine(index, 1, 'objeto', false, Sources.SILENT);
+        this.quill.formatLine(index, 1, 'objeto', false, Sources.API);
       }
     }
 
@@ -627,7 +757,9 @@ class ClausulaModule extends Module {
     for (const blot of assinaturaBlots) {
       const config = AssinaturaEmbed.value(blot.domNode);
       const html = renderAssinatura(lines, config);
-      blot.domNode.innerHTML = html;
+      if (blot.domNode.innerHTML !== html) {
+        blot.domNode.innerHTML = html;
+      }
     }
   }
 
@@ -649,15 +781,20 @@ class ClausulaModule extends Module {
           const target = (e.target as HTMLElement).closest('.ql-clausula-btn') as HTMLElement | null;
           if (!target) return;
 
+          // Recompute items at click time: this listener is registered once
+          // and would otherwise operate on a stale snapshot of the document.
+          const currentItems = this.getAllItems();
+          if (!currentItems.includes(item)) return; // blot no longer in document
+
           if (target.classList.contains('ql-clausula-lock')) {
-            this.handleLock(item, allItems);
+            this.handleLock(item, currentItems);
           } else if (target.classList.contains('ql-clausula-agree')) {
             if (!target.hasAttribute('disabled') && !(target as HTMLButtonElement).disabled) {
-              this.handleAgree(item, allItems);
+              this.handleAgree(item, currentItems);
             }
           } else if (target.classList.contains('ql-clausula-disagree')) {
             if (!target.hasAttribute('disabled') && !(target as HTMLButtonElement).disabled) {
-              this.handleDisagree(item, allItems);
+              this.handleDisagree(item, currentItems);
             }
           } else if (target.classList.contains('ql-clausula-conversation')) {
             this.handleConversation(item);
@@ -691,14 +828,14 @@ class ClausulaModule extends Module {
 
     // Apply to self
     const index = this.quill.getIndex(blot);
-    this.quill.formatLine(index, 1, 'locked', newValue, Sources.SILENT);
+    this.quill.formatLine(index, 1, 'locked', newValue, Sources.API);
 
     // If parent clausula, cascade to children
     if (isParent) {
       const children = this.getChildren(blot, allItems);
       for (const child of children) {
         const childIndex = this.quill.getIndex(child);
-        this.quill.formatLine(childIndex, 1, 'locked', newValue, Sources.SILENT);
+        this.quill.formatLine(childIndex, 1, 'locked', newValue, Sources.API);
       }
     }
 
@@ -713,14 +850,14 @@ class ClausulaModule extends Module {
     const type = domNode.getAttribute('data-clausula-type') as ClausulaType | null;
     const isParent = type ? HIERARCHY[type] === 0 : false;
 
-    if (isParent) {
+    const children = isParent ? this.getChildren(blot, allItems) : [];
+    if (children.length > 0) {
       // Agree all children for current user
-      const children = this.getChildren(blot, allItems);
       for (const child of children) {
         this.setAgreed(child, currentUser, true);
       }
     } else {
-      // Agree self
+      // Agree self (leaf item, or a parent clausula with no children)
       this.setAgreed(blot, currentUser, true);
     }
 
@@ -735,14 +872,14 @@ class ClausulaModule extends Module {
     const type = domNode.getAttribute('data-clausula-type') as ClausulaType | null;
     const isParent = type ? HIERARCHY[type] === 0 : false;
 
-    if (isParent) {
+    const children = isParent ? this.getChildren(blot, allItems) : [];
+    if (children.length > 0) {
       // Disagree all children for current user
-      const children = this.getChildren(blot, allItems);
       for (const child of children) {
         this.setAgreed(child, currentUser, false);
       }
     } else {
-      // Disagree self
+      // Disagree self (leaf item, or a parent clausula with no children)
       this.setAgreed(blot, currentUser, false);
     }
 
@@ -784,7 +921,72 @@ class ClausulaModule extends Module {
 
     const index = this.quill.getIndex(blot);
     const value = Object.keys(agreed).length > 0 ? agreed : false;
-    this.quill.formatLine(index, 1, 'agreed', value, Sources.SILENT);
+    this.quill.formatLine(index, 1, 'agreed', value, Sources.API);
+  }
+
+  /**
+   * Groups clausula items into blocks led by a parent cláusula (level 0)
+   * followed by its children. Items before the first parent are not part
+   * of any draggable block.
+   */
+  private getClausulaBlocks(): Array<{ items: any[] }> {
+    const blocks: Array<{ items: any[] }> = [];
+    let current: { items: any[] } | null = null;
+    for (const item of this.getAllItems()) {
+      const type = (item.domNode as HTMLElement).getAttribute(
+        'data-clausula-type',
+      ) as ClausulaType | null;
+      if (type && HIERARCHY[type] === 0) {
+        current = { items: [item] };
+        blocks.push(current);
+      } else if (current) {
+        current.items.push(item);
+      }
+    }
+    return blocks;
+  }
+
+  /**
+   * Moves a whole clause block to another boundary as ONE atomic delta
+   * (single undo). Blocks containing locked lines move with API source so
+   * the reorder is allowed while their content stays protected.
+   */
+  private moveClausulaBlock(sourceIndex: number, targetBoundary: number) {
+    const blocks = this.getClausulaBlocks();
+    const source = blocks[sourceIndex];
+    if (!source) return;
+
+    const firstItem = source.items[0];
+    const lastItem = source.items[source.items.length - 1];
+    const start = this.quill.getIndex(firstItem);
+    const length = this.quill.getIndex(lastItem) + lastItem.length() - start;
+
+    let target: number;
+    if (targetBoundary < blocks.length) {
+      target = this.quill.getIndex(blocks[targetBoundary].items[0]);
+    } else {
+      const lastBlock = blocks[blocks.length - 1];
+      const tail = lastBlock.items[lastBlock.items.length - 1];
+      target = this.quill.getIndex(tail) + tail.length();
+    }
+    if (target >= start && target <= start + length) return; // no-op
+
+    const slice = this.quill.getContents(start, length);
+    const containsLocked = slice.ops.some(
+      (op: any) => op.attributes?.locked === 'true',
+    );
+    const ops = buildMoveOps(start, length, target, slice.ops);
+    this.quill.updateContents(
+      { ops },
+      containsLocked ? Sources.API : Sources.USER,
+    );
+    this.scheduleRenumber();
+  }
+
+  private isParentWithChildren(item: any, allItems: any[]): boolean {
+    const type = (item.domNode as HTMLElement).getAttribute('data-clausula-type') as ClausulaType | null;
+    const isParent = type ? HIERARCHY[type] === 0 : false;
+    return isParent && this.getChildren(item, allItems).length > 0;
   }
 
   /**

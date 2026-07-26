@@ -50,8 +50,15 @@ export function objetoHandler(this: { quill: Quill }, value: string) {
 
 export function assinaturaHandler(this: { quill: Quill }) {
   const quill = this.quill as any;
-  const range = quill.getSelection(true);
-  if (!range) return;
+  quill.focus();
+
+  // Singleton: if a signature block already exists, scroll to it instead
+  // of inserting a duplicate.
+  const existing = quill.root.querySelector('.ql-assinatura-block');
+  if (existing) {
+    existing.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
 
   // Insert the assinatura embed at the end of the document
   const length = quill.getLength();

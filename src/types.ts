@@ -43,6 +43,8 @@ export interface ClausulaModuleOptions {
   users?: string[];
   showActions?: boolean;
   showFloatingBar?: boolean;
+  /** Floating drag handle to reorder clause blocks (default true) */
+  showDragHandle?: boolean;
   /** Callback invoked when the conversation button is clicked on a clausula item */
   onConversation?: (context: ConversationContext) => void;
   /** Callback invoked when the AI Judge button is clicked */
@@ -121,4 +123,5 @@ export const DEFAULT_OPTIONS: ClausulaModuleOptions = {
   alineaFormat: 'letter-parenthesis',
   showActions: true,
   showFloatingBar: true,
+  showDragHandle: true,
 };

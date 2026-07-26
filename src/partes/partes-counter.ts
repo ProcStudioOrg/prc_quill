@@ -12,20 +12,33 @@ interface ParteBlotLike {
  * - Same logic for contratado(s)
  */
 export function computeParteIndices(items: ParteBlotLike[]): ParteIndex[] {
+  return computeParteIndicesFromTypes(
+    items.map(
+      (item) => item.domNode.getAttribute('data-parte-type') as ParteType | null,
+    ),
+  );
+}
+
+/**
+ * DOM-free variant: computes indices from a plain list of parte types
+ * (e.g. extracted from a delta). `computeParteIndices` delegates here.
+ */
+export function computeParteIndicesFromTypes(
+  types: (ParteType | null)[],
+): ParteIndex[] {
   const counts: Record<ParteType, number> = { contratante: 0, contratado: 0 };
 
-  // First pass: count totals per role
-  for (const item of items) {
-    const type = item.domNode.getAttribute('data-parte-type') as ParteType;
-    if (type in counts) counts[type]++;
+  // First pass: count totals per role (unknown types default to contratante)
+  const normalized = types.map((t): ParteType => (t && t in counts ? t : 'contratante'));
+  for (const type of normalized) {
+    counts[type]++;
   }
 
   // Second pass: assign indices
   const running: Record<ParteType, number> = { contratante: 0, contratado: 0 };
   const results: ParteIndex[] = [];
 
-  for (const item of items) {
-    const type = item.domNode.getAttribute('data-parte-type') as ParteType;
+  for (const type of normalized) {
     running[type]++;
     results.push({
       type,

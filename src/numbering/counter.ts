@@ -12,12 +12,26 @@ interface BlotLike {
  * Pass 2: Walk all items and compute indices
  */
 export function computeIndices(items: BlotLike[]): ClausulaIndex[] {
+  return computeIndicesFromTypes(
+    items.map(
+      (item) =>
+        item.domNode.getAttribute('data-clausula-type') as ClausulaType | null,
+    ),
+  );
+}
+
+/**
+ * DOM-free variant: computes indices from a plain list of clausula types
+ * (e.g. extracted from a delta). `computeIndices` delegates here.
+ */
+export function computeIndicesFromTypes(
+  types: (ClausulaType | null)[],
+): ClausulaIndex[] {
   // Pass 1: count parágrafos per cláusula
   const paragrafoCountPerClausula: number[] = [];
   let currentClausula = -1;
 
-  for (const item of items) {
-    const type = item.domNode.getAttribute('data-clausula-type') as ClausulaType;
+  for (const type of types) {
     if (type === 'clausula') {
       currentClausula++;
       paragrafoCountPerClausula.push(0);
@@ -35,9 +49,7 @@ export function computeIndices(items: BlotLike[]): ClausulaIndex[] {
   let incisoIdx = 0;
   let alineaIdx = 0;
 
-  for (const item of items) {
-    const type = item.domNode.getAttribute('data-clausula-type') as ClausulaType;
-
+  for (const type of types) {
     switch (type) {
       case 'clausula':
         clausulaIdx++;
@@ -55,7 +67,6 @@ export function computeIndices(items: BlotLike[]): ClausulaIndex[] {
 
       case 'subclausula':
         subclausulaIdx++;
-        paragrafoIdx = 0;
         incisoIdx = 0;
         alineaIdx = 0;
         results.push({
