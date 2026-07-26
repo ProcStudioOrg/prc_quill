@@ -186,3 +186,33 @@ describe('exportHTML custom-style (pandoc → DOCX)', () => {
     expect(html).not.toContain('custom-style');
   });
 });
+
+describe('exportHTML qc-* class no wrapper (PDF via weasyprint)', () => {
+  // O pandoc descarta o atributo `class` do <p> ao converter para sua AST
+  // interna (o nó Para não carrega Attr) — só o <div> wrapper sobrevive ao
+  // round-trip. Por isso o CSS do PDF só funciona se a classe qc-*
+  // estiver no MESMO elemento que leva o custom-style. Um teste que só
+  // procura a classe em algum lugar do documento não pegaria uma regressão
+  // em que ela acabasse indo parar em outro elemento (ex.: só no <p>,
+  // como era antes desta correção) — por isso a asserção casa os dois
+  // atributos dentro da mesma tag <div ...>.
+  const cases: Array<[style: string, qcClass: string]> = [
+    ['Clausula', 'qc-clausula qc-clausula'],
+    ['Subclausula', 'qc-clausula qc-subclausula'],
+    ['Paragrafo', 'qc-clausula qc-paragrafo'],
+    ['Inciso', 'qc-clausula qc-inciso'],
+    ['Alinea', 'qc-clausula qc-alinea'],
+    ['Parte', 'qc-parte'],
+    ['Objeto', 'qc-objeto'],
+  ];
+
+  it.each(cases)(
+    'div custom-style="%s" carrega class="%s" na mesma tag',
+    (style, qcClass) => {
+      const html = exportHTML(sampleDelta, DEFAULT_OPTIONS);
+      const divTag = html.match(new RegExp(`<div[^>]*custom-style="${style}"[^>]*>`));
+      expect(divTag).not.toBeNull();
+      expect(divTag![0]).toContain(`class="${qcClass}"`);
+    },
+  );
+});
