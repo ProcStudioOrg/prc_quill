@@ -47,6 +47,7 @@ export type {
   AlineaFormat,
   ClausulaModuleOptions,
   ClausulaIndex,
+  ClausulaLabel,
   ConversationContext,
   ParteType,
   ParteIndex,
@@ -61,7 +62,7 @@ export { computeParteIndices, computeParteIndicesFromTypes, formatParteLabel } f
 export { extractSignatureLines } from './assinatura/assinatura-sync.js';
 export { renderAssinatura } from './assinatura/assinatura-renderer.js';
 export { matchTrigger, matchExtraTrigger, AUTOFILL_PREFIX } from './autofill.js';
-export { exportMarkdown, exportHTML, parseDeltaToLines } from './export/exporter.js';
+export { exportMarkdown, exportHTML, exportLabels, parseDeltaToLines } from './export/exporter.js';
 export type { ExportLine, ExportSegment, DeltaLike } from './export/exporter.js';
 export { importMarkdown, parseInline } from './import/markdown-importer.js';
 export { GhostCut, findGhostRange } from './actions/ghost-cut.js';

@@ -248,6 +248,16 @@
   border-left: 3px solid #e67e22;
 }
 
+/* ── Destaque temporário (scrollToClausula) ── */
+.ql-clausula-item.ql-clausula-highlight {
+  animation: qc-highlight 2s ease-out;
+}
+
+@keyframes qc-highlight {
+  0% { background: rgba(2, 119, 238, 0.22); }
+  100% { background: transparent; }
+}
+
 /* ══════════════════════════════════════════
    Floating Action Bar
    ══════════════════════════════════════════ */

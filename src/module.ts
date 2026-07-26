@@ -23,10 +23,10 @@ import { renderAssinatura } from './assinatura/assinatura-renderer.js';
 import { clausulaHandler, parteHandler, objetoHandler, assinaturaHandler } from './toolbar/handler.js';
 import { AUTOFILL_PREFIX, matchTrigger, matchExtraTrigger } from './autofill.js';
 import { PROMOTE_ORDER, HIERARCHY, DEFAULT_OPTIONS } from './types.js';
-import { exportMarkdown, exportHTML } from './export/exporter.js';
+import { exportMarkdown, exportHTML, exportLabels } from './export/exporter.js';
 import { createActionButtons, syncButtonState } from './actions/action-buttons.js';
 import { createFloatingBar, createUndoModal, isContractFullyAgreed } from './actions/floating-bar.js';
-import type { ClausulaModuleOptions, ClausulaType, ConversationContext } from './types.js';
+import type { ClausulaModuleOptions, ClausulaType, ConversationContext, ClausulaLabel } from './types.js';
 
 const Module = Quill.import('core/module') as any;
 const Sources = (Quill as any).sources || { USER: 'user', SILENT: 'silent', API: 'api' };
@@ -674,6 +674,32 @@ class ClausulaModule extends Module {
    */
   exportHTML(): string {
     return exportHTML(this.quill.getContents(), this.options);
+  }
+
+  /**
+   * Rótulos materializados pareados com o clausulaId — usado pelo host para
+   * resolver a âncora que o parecer da IA cita ("CLÁUSULA QUINTA") de volta
+   * para a identidade estável da cláusula.
+   */
+  getClausulaLabels(): ClausulaLabel[] {
+    return exportLabels(this.quill.getContents(), this.options);
+  }
+
+  /**
+   * Rola até a cláusula e a destaca por 2s. Devolve false quando o id não
+   * existe mais no documento (cláusula apagada) — o host usa isso para exibir
+   * o apontamento sem link em vez de um link quebrado.
+   */
+  scrollToClausula(id: string): boolean {
+    const node = this.quill.root.querySelector(
+      `[data-clausula-id="${CSS.escape(id)}"]`,
+    ) as HTMLElement | null;
+    if (!node) return false;
+
+    node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    node.classList.add('ql-clausula-highlight');
+    setTimeout(() => node.classList.remove('ql-clausula-highlight'), 2000);
+    return true;
   }
 
   renumber() {

@@ -31,6 +31,8 @@ export interface ConversationContext {
   domNode: HTMLElement;
   /** The current user, if set */
   currentUser?: string;
+  /** Identidade estável da cláusula — âncora de comentários e pareceres */
+  clausulaId?: string;
 }
 
 export interface ClausulaModuleOptions {
@@ -63,6 +65,16 @@ export interface ClausulaIndex {
   parentClausulaIndex: number;
   /** Whether this is the only parágrafo under its parent cláusula */
   isUnico: boolean;
+}
+
+/** Rótulo materializado de uma cláusula, pareado com sua identidade estável. */
+export interface ClausulaLabel {
+  id: string;
+  /** Rótulo como aparece na tela: "CLÁUSULA PRIMEIRA — ", "1.1", "§1º" */
+  label: string;
+  type: ClausulaType;
+  /** Texto puro da cláusula (sem o rótulo) */
+  text: string;
 }
 
 export const CLAUSULA_TYPES: ClausulaType[] = [

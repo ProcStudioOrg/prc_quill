@@ -7,6 +7,7 @@ import {
 import { renderAssinatura } from '../assinatura/assinatura-renderer.js';
 import type {
   AssinaturaConfig,
+  ClausulaLabel,
   ClausulaModuleOptions,
   ClausulaType,
   ParteType,
@@ -59,6 +60,8 @@ export interface ExportLine {
   /** Word-style spacing (CSS values), when set on the line */
   lineHeight?: string;
   spacingAfter?: string;
+  /** Identidade estável da cláusula (quando presente no delta) */
+  clausulaId?: string;
 }
 
 const INLINE_KEYS = ['bold', 'italic', 'underline'] as const;
@@ -111,6 +114,9 @@ export function parseDeltaToLines(
     if (attributes?.clausula) {
       base.kind = 'clausula';
       base.clausulaType = attributes.clausula as ClausulaType;
+      if (typeof attributes.clausulaId === 'string') {
+        base.clausulaId = attributes.clausulaId;
+      }
     } else if (attributes?.parte) {
       base.kind = 'parte';
       base.parteType = attributes.parte as ParteType;
@@ -171,6 +177,30 @@ export function parseDeltaToLines(
   }
 
   return lines;
+}
+
+/**
+ * Mapa de rótulo → identidade das cláusulas do documento.
+ *
+ * O parecer da IA cita a cláusula pelo rótulo visível ("CLÁUSULA QUINTA"),
+ * porque um uuid no prompt seria mutilado pela anonimização e copiado errado
+ * pelo modelo. Este mapa é o que traduz o rótulo de volta para o clausulaId
+ * na hora de rolar até a cláusula apontada.
+ */
+export function exportLabels(
+  delta: DeltaLike,
+  options: ClausulaModuleOptions,
+): ClausulaLabel[] {
+  return parseDeltaToLines(delta, options)
+    .filter((l): l is ExportLine & { clausulaId: string; clausulaType: ClausulaType } =>
+      l.kind === 'clausula' && !!l.clausulaId && !!l.clausulaType,
+    )
+    .map((l) => ({
+      id: l.clausulaId,
+      label: l.label,
+      type: l.clausulaType,
+      text: l.text,
+    }));
 }
 
 /** Groups a run of consecutive table-cell lines into rows (cells sharing a row id). */
