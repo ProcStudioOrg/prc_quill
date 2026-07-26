@@ -162,3 +162,27 @@ describe('exportHTML', () => {
     expect(out).toContain('&lt;script&gt;');
   });
 });
+
+describe('exportHTML custom-style (pandoc → DOCX)', () => {
+  it('envolve cada nível no seu estilo nomeado', () => {
+    const html = exportHTML(sampleDelta, DEFAULT_OPTIONS);
+    expect(html).toContain('custom-style="Clausula"');
+    expect(html).toContain('custom-style="Subclausula"');
+    expect(html).toContain('custom-style="Paragrafo"');
+    expect(html).toContain('custom-style="Inciso"');
+    expect(html).toContain('custom-style="Alinea"');
+    expect(html).toContain('custom-style="Parte"');
+    expect(html).toContain('custom-style="Objeto"');
+  });
+
+  it('mantém o rótulo materializado dentro do bloco estilizado', () => {
+    const html = exportHTML(sampleDelta, DEFAULT_OPTIONS);
+    // o número precisa continuar sendo texto de verdade, não CSS
+    expect(html).toMatch(/custom-style="Clausula"[\s\S]*?PRIMEIRA/);
+  });
+
+  it('texto comum não recebe custom-style', () => {
+    const html = exportHTML({ ops: [{ insert: 'só texto\n' }] }, DEFAULT_OPTIONS);
+    expect(html).not.toContain('custom-style');
+  });
+});

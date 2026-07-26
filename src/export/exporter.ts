@@ -360,6 +360,32 @@ function segmentToHtml(segment: ExportSegment): string {
   return html;
 }
 
+/**
+ * Nome do estilo de parágrafo do Word aplicado a cada tipo de linha.
+ *
+ * O writer docx do pandoc ignora CSS mas honra o atributo `custom-style`,
+ * mapeando-o para um estilo nomeado — que precisa existir no reference.docx
+ * (api/app/assets/pandoc/contrato-reference.docx). É assim que inciso e
+ * alínea ganham recuo de verdade no DOCX. O PDF não usa isto: o motor é o
+ * weasyprint, que renderiza o CSS diretamente.
+ */
+const CUSTOM_STYLE: Record<string, string> = {
+  clausula: 'Clausula',
+  subclausula: 'Subclausula',
+  paragrafo: 'Paragrafo',
+  inciso: 'Inciso',
+  alinea: 'Alinea',
+};
+
+function styleNameFor(line: ExportLine): string | null {
+  if (line.kind === 'clausula' && line.clausulaType) {
+    return CUSTOM_STYLE[line.clausulaType] ?? null;
+  }
+  if (line.kind === 'parte') return 'Parte';
+  if (line.kind === 'objeto') return 'Objeto';
+  return null;
+}
+
 function lineToHtml(line: ExportLine, signatures: SignatureLine[]): string {
   const content = line.segments.map(segmentToHtml).join('');
   const label = line.label
@@ -430,7 +456,9 @@ export function exportHTML(
     }
 
     const html = lineToHtml(line, signatures);
-    if (html) parts.push(html);
+    if (!html) continue;
+    const style = styleNameFor(line);
+    parts.push(style ? `<div custom-style="${style}">${html}</div>` : html);
   }
 
   return `<div class="qc-document">\n${parts.join('\n')}\n</div>`;
