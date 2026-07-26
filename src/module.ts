@@ -7,6 +7,7 @@ import ObjetoItem from './blots/objeto-item.js';
 import ObjetoContainer from './blots/objeto-container.js';
 import AssinaturaEmbed from './blots/assinatura-embed.js';
 import LockedAttribute from './formats/locked.js';
+import ClausulaIdAttribute from './formats/clausula-id.js';
 import AgreedAttribute from './formats/agreed.js';
 import GhostAttribute from './formats/ghost.js';
 import { LineHeightAttribute, ParagraphSpacingAttribute } from './formats/spacing.js';
@@ -15,6 +16,7 @@ import { DragOrganizer } from './actions/drag-organizer.js';
 import { buildMoveOps } from './actions/move-delta.js';
 import { computeIndices } from './numbering/counter.js';
 import { formatLabel } from './numbering/formatter.js';
+import { assignClausulaIds } from './numbering/ids.js';
 import { computeParteIndices, formatParteLabel } from './partes/partes-counter.js';
 import { extractSignatureLines } from './assinatura/assinatura-sync.js';
 import { renderAssinatura } from './assinatura/assinatura-renderer.js';
@@ -76,6 +78,7 @@ class ClausulaModule extends Module {
     Quill.register(ObjetoContainer, true);
     Quill.register(AssinaturaEmbed, true);
     Quill.register(LockedAttribute, true);
+    Quill.register(ClausulaIdAttribute, true);
     Quill.register(AgreedAttribute, true);
     Quill.register(GhostAttribute, true);
     Quill.register(LineHeightAttribute, true);
@@ -691,6 +694,8 @@ class ClausulaModule extends Module {
 
     const indices = computeIndices(allItems);
 
+    this.syncClausulaIds(allItems);
+
     allItems.forEach((item: any, i: number) => {
       const info = indices[i];
       if (!info) return;
@@ -708,6 +713,31 @@ class ClausulaModule extends Module {
 
     // Sync floating bar sign button state
     this.syncFloatingBar();
+  }
+
+  /**
+   * Garante que toda cláusula tenha um `clausulaId` único.
+   *
+   * Roda dentro do ciclo de renumeração (que já percorre todos os itens em
+   * ordem de documento a cada text-change), então cobre de uma vez os quatro
+   * caminhos de criação — toolbar, autofill, importMarkdown e promote/demote —
+   * mais copiar-e-colar e split, que são justamente os que produzem id
+   * repetido. Ver src/numbering/ids.ts para a regra de desempate.
+   */
+  private syncClausulaIds(allItems: any[]) {
+    const current = allItems.map(
+      (item: any) => item.domNode.getAttribute('data-clausula-id') || null,
+    );
+    const next = assignClausulaIds(current);
+
+    for (let i = 0; i < allItems.length; i++) {
+      if (current[i] === next[i]) continue;
+      const index = this.quill.getIndex(allItems[i]);
+      // Sources.API: o host enxerga via text-change (e deve escutar sem
+      // filtrar source), mas o listener interno de revert só reage a USER,
+      // então isto não pode re-entrar.
+      this.quill.formatLine(index, 1, 'clausulaId', next[i], Sources.API);
+    }
   }
 
   renumberPartes() {
