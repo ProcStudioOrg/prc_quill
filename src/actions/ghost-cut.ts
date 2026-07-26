@@ -93,8 +93,33 @@ export class GhostCut {
 
     const range = this.expandToLineBoundary(selection.index, selection.length);
     this.quill.formatText(range.index, range.length, 'ghost', 'true', 'silent');
+    this.markGhostLines(range.index, range.length);
     this.quill.setSelection(range.index + range.length, 0, 'silent');
     return true;
+  }
+
+  /**
+   * Lines fully covered by the ghost range get a line-level class so their
+   * UI labels ("CLÁUSULA SEGUNDA — ", "2.1", "Parágrafo Primeiro.") fade
+   * together with the content — the label is presentation DOM, not text,
+   * so the inline ghost format alone cannot reach it.
+   */
+  private markGhostLines(index: number, length: number) {
+    const lines = this.quill.getLines(index, Math.max(length, 1)) as any[];
+    for (const line of lines) {
+      if (!line?.domNode) continue;
+      const lineStart = this.quill.getIndex(line);
+      const lineEnd = lineStart + line.length(); // includes trailing \n
+      const fullyCovered = lineStart >= index && lineEnd - 1 <= index + length;
+      if (fullyCovered) line.domNode.classList.add('ql-ghost-line');
+    }
+  }
+
+  private clearGhostLines() {
+    const root = this.quill.root as HTMLElement;
+    for (const el of root.querySelectorAll('.ql-ghost-line')) {
+      el.classList.remove('ql-ghost-line');
+    }
   }
 
   /** Handles a `paste` DOM event. Returns true when the event was consumed. */
@@ -123,6 +148,7 @@ export class GhostCut {
     }
 
     // Strip the transient format first (silent), then move atomically.
+    this.clearGhostLines();
     this.quill.formatText(marked.index, marked.length, 'ghost', false, 'silent');
     const slice = this.quill.getContents(ghost.index, ghost.length);
     const ops = buildMoveOps(ghost.index, ghost.length, target, slice.ops);
@@ -136,6 +162,7 @@ export class GhostCut {
 
   /** Cancels an active ghost (Escape). Returns true when one was cleared. */
   cancel(): boolean {
+    this.clearGhostLines();
     const ghost = this.findRange();
     if (!ghost) return false;
     this.quill.formatText(ghost.index, ghost.length, 'ghost', false, 'silent');

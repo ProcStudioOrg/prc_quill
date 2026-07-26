@@ -30,13 +30,15 @@ export class DragOrganizer {
   private indicator: HTMLElement;
 
   private hoveredBlockIndex = -1;
+  private hoveredParentEl: HTMLElement | null = null;
+  private hideTimer: ReturnType<typeof setTimeout> | null = null;
   private dragging = false;
   private dropBoundary = -1;
   private blockRects: Array<{ top: number; bottom: number }> = [];
 
   private onMouseMove = (e: MouseEvent) => this.trackHover(e);
   private onMouseLeave = () => {
-    if (!this.dragging) this.hideHandle();
+    if (!this.dragging) this.scheduleHide();
   };
   private onPointerDown = (e: PointerEvent) => this.startDrag(e);
   private onPointerMove = (e: PointerEvent) => this.trackDrag(e);
@@ -65,17 +67,63 @@ export class DragOrganizer {
   }
 
   private hideHandle() {
+    this.cancelHide();
     this.handle.classList.remove('visible');
     this.hoveredBlockIndex = -1;
+    this.hoveredParentEl = null;
+  }
+
+  /** Hide with a grace period so the mouse can travel to the handle. */
+  private scheduleHide() {
+    if (this.hideTimer !== null) return;
+    this.hideTimer = setTimeout(() => {
+      this.hideTimer = null;
+      this.hideHandle();
+    }, 350);
+  }
+
+  private cancelHide() {
+    if (this.hideTimer !== null) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = null;
+    }
+  }
+
+  /**
+   * While a block is hovered, the strip from the handle to the block's
+   * right edge (with vertical slack) counts as "still hovering" — without
+   * it the handle vanishes as soon as the mouse leaves the text on its
+   * way to grab it.
+   */
+  private isInReachCorridor(e: MouseEvent): boolean {
+    if (!this.hoveredParentEl || !this.handle.classList.contains('visible')) {
+      return false;
+    }
+    const parentRect = this.hoveredParentEl.getBoundingClientRect();
+    const handleRect = this.handle.getBoundingClientRect();
+    return (
+      e.clientY >= Math.min(handleRect.top, parentRect.top) - 10 &&
+      e.clientY <= Math.max(handleRect.bottom, parentRect.bottom) + 10 &&
+      e.clientX >= handleRect.left - 14 &&
+      e.clientX <= parentRect.right
+    );
   }
 
   private trackHover(e: MouseEvent) {
     if (this.dragging) return;
+
+    // Hovering the handle itself always keeps it alive
+    if ((e.target as HTMLElement).closest?.('.ql-clausula-drag-handle')) {
+      this.cancelHide();
+      return;
+    }
+
     const target = (e.target as HTMLElement).closest?.('.ql-clausula-item');
     if (!target) {
-      // Keep the handle while hovering the handle itself
-      if (!(e.target as HTMLElement).closest?.('.ql-clausula-drag-handle')) {
-        this.hideHandle();
+      if (this.isInReachCorridor(e)) {
+        this.cancelHide();
+      } else {
+        this.scheduleHide();
       }
       return;
     }
@@ -85,13 +133,14 @@ export class DragOrganizer {
       b.items.some((item: any) => item.domNode === target),
     );
     if (index === -1) {
-      this.hideHandle();
+      this.scheduleHide();
       return;
     }
 
+    this.cancelHide();
     this.hoveredBlockIndex = index;
-    const parentEl = blocks[index].items[0].domNode as HTMLElement;
-    const rect = parentEl.getBoundingClientRect();
+    this.hoveredParentEl = blocks[index].items[0].domNode as HTMLElement;
+    const rect = this.hoveredParentEl.getBoundingClientRect();
     const contRect = this.container.getBoundingClientRect();
     this.handle.style.top = `${rect.top - contRect.top + 2}px`;
     this.handle.style.left = `${Math.max(rect.left - contRect.left - 26, 2)}px`;
@@ -184,6 +233,7 @@ export class DragOrganizer {
   }
 
   destroy() {
+    this.cancelHide();
     this.container.removeEventListener('mousemove', this.onMouseMove);
     this.container.removeEventListener('mouseleave', this.onMouseLeave);
     this.handle.removeEventListener('pointerdown', this.onPointerDown);
