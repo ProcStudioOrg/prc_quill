@@ -1,6 +1,6 @@
 {
   "name": "quill-clausula",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Brazilian legal document formatting module for Quill — auto-numbered Cláusulas, Parágrafos, Incisos, and Alíneas",
   "type": "module",
   "main": "dist/quill-clausula.cjs",
