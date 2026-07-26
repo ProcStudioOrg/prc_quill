@@ -12,7 +12,8 @@
       "import": "./dist/quill-clausula.mjs",
       "require": "./dist/quill-clausula.cjs"
     },
-    "./dist/quill-clausula.css": "./dist/quill-clausula.css"
+    "./dist/quill-clausula.css": "./dist/quill-clausula.css",
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
