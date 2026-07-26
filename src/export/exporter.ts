@@ -386,6 +386,27 @@ function styleNameFor(line: ExportLine): string | null {
   return null;
 }
 
+/**
+ * Classe(s) `qc-*` do bloco, replicadas aqui porque o PDF (weasyprint) só
+ * enxerga CSS aplicado ao `<div>` que envolve o parágrafo — não ao `<p>`
+ * em si. O pandoc lê o HTML de entrada e o converte para sua AST interna
+ * antes de gerar o PDF; nessa AST, o nó `Para` não carrega atributos
+ * (`class` incluso), então qualquer `class` posto direto no `<p>` é
+ * descartado silenciosamente no round-trip. `Div` carrega atributos
+ * normalmente, por isso a mesma classe precisa ir também no wrapper.
+ * Mantém a combinação `qc-clausula qc-<nível>` para preservar a cascata de
+ * CONTRATO_CSS (o nível mais específico sobrescreve peso de fonte/recuo,
+ * mas herda o espaçamento genérico de `.qc-clausula`).
+ */
+function qcClassFor(line: ExportLine): string | null {
+  if (line.kind === 'clausula' && line.clausulaType) {
+    return `qc-clausula qc-${line.clausulaType}`;
+  }
+  if (line.kind === 'parte') return 'qc-parte';
+  if (line.kind === 'objeto') return 'qc-objeto';
+  return null;
+}
+
 function lineToHtml(line: ExportLine, signatures: SignatureLine[]): string {
   const content = line.segments.map(segmentToHtml).join('');
   const label = line.label
@@ -458,7 +479,13 @@ export function exportHTML(
     const html = lineToHtml(line, signatures);
     if (!html) continue;
     const style = styleNameFor(line);
-    parts.push(style ? `<div custom-style="${style}">${html}</div>` : html);
+    if (!style) {
+      parts.push(html);
+      continue;
+    }
+    const qcClass = qcClassFor(line);
+    const classAttr = qcClass ? ` class="${qcClass}"` : '';
+    parts.push(`<div custom-style="${style}"${classAttr}>${html}</div>`);
   }
 
   return `<div class="qc-document">\n${parts.join('\n')}\n</div>`;
