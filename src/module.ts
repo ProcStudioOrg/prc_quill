@@ -41,6 +41,12 @@ class ClausulaModule extends Module {
   private floatingBar: HTMLElement | null = null;
   private ghostCut: GhostCut | null = null;
   private dragOrganizer: DragOrganizer | null = null;
+  // Identidade de blot -> clausulaId que ele tinha ao final do último sync.
+  // Chave por objeto (não por id/índice, que mudam a cada edição) — é o que
+  // permite ao de-dup de ids.ts saber qual posição JÁ possuía o id ANTES
+  // desta edição, mesmo quando um paste-antes muda quem é "primeiro em
+  // ordem de documento". Ver syncClausulaIds().
+  private clausulaIdOwners = new WeakMap<object, string>();
 
   // Named handlers so destroy() can detach them
   private textChangeRenumber = () => this.scheduleRenumber();
@@ -733,14 +739,31 @@ class ClausulaModule extends Module {
    * caminhos de criação — toolbar, autofill, importMarkdown e promote/demote —
    * mais copiar-e-colar e split, que são justamente os que produzem id
    * repetido. Ver src/numbering/ids.ts para a regra de desempate.
+   *
+   * O desempate usa `clausulaIdOwners` (blot -> id do último sync) para
+   * preferir, dentro de um grupo duplicado, a posição cujo BLOT já possuía
+   * aquele id antes desta edição — não a primeira em ordem de documento.
+   * Isso resolve colar uma cópia ANTES do original: o blot original mantém
+   * sua identidade JS (é o mesmo objeto), só a cópia é um blot novo, então
+   * mesmo a cópia virando a "primeira" na tela, ela não bate no WeakMap e
+   * perde a disputa.
    */
   private syncClausulaIds(allItems: any[]) {
     const current = allItems.map(
       (item: any) => item.domNode.getAttribute('data-clausula-id') || null,
     );
-    const next = assignClausulaIds(current);
+
+    const resolveOwner = (id: string, candidateIndices: number[]): number => {
+      const previousOwnerIndex = candidateIndices.find(
+        (i) => this.clausulaIdOwners.get(allItems[i]) === id,
+      );
+      return previousOwnerIndex ?? candidateIndices[0];
+    };
+
+    const next = assignClausulaIds(current, undefined, resolveOwner);
 
     for (let i = 0; i < allItems.length; i++) {
+      this.clausulaIdOwners.set(allItems[i], next[i]);
       if (current[i] === next[i]) continue;
       const index = this.quill.getIndex(allItems[i]);
       // Sources.API: o host enxerga via text-change (e deve escutar sem

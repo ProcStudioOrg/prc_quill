@@ -44,7 +44,24 @@
   pointer-events: none;
 }
 
-/* ── Per-type indentation + prefix space ── */
+/* ── Per-type indentation + prefix space ──
+ *
+ * Escala única com o export (PDF via weasyprint em document_export_service.rb
+ * e DOCX via os estilos nomeados de contrato-reference.docx): base 0.75cm,
+ * dobrando/triplicando por nível — 0.75cm / 1.5cm / 2.25cm. As três pontas
+ * usam os MESMOS valores (em cm, não em em/px) para que o editor preveja
+ * fielmente o recuo do documento impresso. Ver api/app/services/ai/
+ * document_export_service.rb (CONTRATO_CSS) e o script que gera o
+ * reference.docx (scripts/generate-contrato-reference-docx.rb no repo api).
+ *
+ * Sub-cláusula e parágrafo ficam no MESMO nível de recuo (0.75cm): ambos são
+ * itens de segundo nível dentro de uma cláusula — a distinção entre eles é
+ * de numeração ("1.2" vs "Parágrafo Único"), não de profundidade hierárquica
+ * juridicamente. Antes desta mudança o editor recuava o parágrafo MENOS que
+ * a subcláusula (2em vs 5em) enquanto o export sempre os tratou como iguais
+ * — a divergência era uma inconsistência do editor, não uma escolha de
+ * design a preservar.
+ */
 
 /* Cláusula: prefix like "CLÁUSULA PRIMEIRA — " needs ~20em */
 .ql-clausula-item[data-clausula-type='clausula'] {
@@ -63,16 +80,16 @@
 
 /* Sub-cláusula: prefix like "1.2 " */
 .ql-clausula-item[data-clausula-type='subclausula'] {
-  padding-left: 5em;
+  padding-left: 0.75cm;
   margin-top: 0.25em;
 }
 .ql-clausula-item[data-clausula-type='subclausula'] > .ql-ui {
-  left: 2em;
+  left: 0.25cm;
 }
 
-/* Parágrafo: prefix like "Parágrafo Único. " */
+/* Parágrafo: prefix like "Parágrafo Único. " — mesmo recuo da subcláusula (ver nota acima) */
 .ql-clausula-item[data-clausula-type='paragrafo'] {
-  padding-left: 2em;
+  padding-left: 0.75cm;
   margin-top: 0.4em;
 }
 .ql-clausula-item[data-clausula-type='paragrafo'] > .ql-ui {
@@ -82,21 +99,21 @@
 
 /* Inciso: prefix like "III — " */
 .ql-clausula-item[data-clausula-type='inciso'] {
-  padding-left: 7em;
+  padding-left: 1.5cm;
   margin-top: 0.15em;
 }
 .ql-clausula-item[data-clausula-type='inciso'] > .ql-ui {
-  left: 4em;
+  left: 0.5cm;
   font-weight: normal;
 }
 
 /* Alínea: prefix like "a) " */
 .ql-clausula-item[data-clausula-type='alinea'] {
-  padding-left: 9em;
+  padding-left: 2.25cm;
   margin-top: 0.15em;
 }
 .ql-clausula-item[data-clausula-type='alinea'] > .ql-ui {
-  left: 7em;
+  left: 0.75cm;
   font-weight: normal;
 }
 
@@ -458,8 +475,13 @@
   text-align: center;
   font-weight: bold;
   text-transform: uppercase;
-  border-top: 2px solid #2c3e50;
-  border-bottom: 2px solid #2c3e50;
+  /* 1.5pt — mesmo peso do filete do OBJETO no PDF (document_export_service.rb,
+     CONTRATO_CSS) e no DOCX (reference.docx, w:pBdr sz="12" = 12/8pt). CSS "2px"
+     e "1.5pt" já eram fisicamente idênticos (1px CSS = 1/96in, 1pt = 1/72in ->
+     2px = 1.5pt), mas escrever a mesma unidade nas três pontas remove qualquer
+     ambiguidade para quem for recalibrar isso no futuro. */
+  border-top: 1.5pt solid #2c3e50;
+  border-bottom: 1.5pt solid #2c3e50;
   padding: 0.5em 1em;
   background: rgba(44, 62, 80, 0.03);
 }
