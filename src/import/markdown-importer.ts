@@ -20,7 +20,7 @@ import type { ClausulaType, ParteType } from '../types.js';
  *   I — texto / IV - texto                  → inciso
  *   a) texto / b) texto                     → alinea
  *   CONTRATANTE: texto / **CONTRATADA:** texto → parte
- *   OBJETO: texto                           → objeto
+ *   OBJETO: texto / DO OBJETO: texto / OBJETO DO CONTRATO: texto → objeto
  *
  * Inline `**bold**`, `*italic*` and `_italic_` are converted to Quill
  * attributes. YAML frontmatter is dropped.
@@ -53,7 +53,15 @@ const ALINEA = /^([a-z])\\?\)\s+(.*)$/;
 const PARTE =
   /^(?:\*\*)?(CONTRATANTE|CONTRATADO|CONTRATADA)S?\s*:?(?:\*\*)?:?\s*(.*)$/i;
 
-const OBJETO = /^(?:\*\*)?OBJETO\s*:?(?:\*\*)?:?\s*(.*)$/i;
+// Requires a literal ":" (as the prompt always produces "OBJETO:") so a
+// stray sentence that merely starts with the word "objeto" — e.g. prose
+// inside a clause — never gets swallowed into the objeto block. Tolerates
+// the "DO OBJETO:" / "OBJETO DO CONTRATO:" variants some models emit, and
+// bold wrapping in either position ("**OBJETO:**" / "**OBJETO**:"). Clause
+// headings like "## CLÁUSULA PRIMEIRA — DO OBJETO" never reach this regex:
+// CLAUSULA_HEADING is checked first in matchLine() and wins.
+const OBJETO =
+  /^(?:\*\*)?(?:DO\s+)?OBJETO(?:\s+DO\s+CONTRATO)?\s*\**:\**\s*(.*)$/i;
 
 const GENERIC_HEADING = /^#{1,6}\s+(.*)$/;
 

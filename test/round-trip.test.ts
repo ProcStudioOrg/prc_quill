@@ -69,4 +69,48 @@ describe('round-trip markdown → delta → markdown → delta', () => {
       .filter((l) => l.kind === 'clausula');
     expect(clausulas).toHaveLength(0);
   });
+
+  describe('variações de "OBJETO:" que a IA produz na prática', () => {
+    function kindsAndTexts(md: string) {
+      return parseDeltaToLines(importMarkdown(md), DEFAULT_OPTIONS).map((l) => ({
+        kind: l.kind,
+        text: l.text,
+      }));
+    }
+
+    it('reconhece "DO OBJETO:" como bloco objeto', () => {
+      const result = kindsAndTexts('DO OBJETO: Prestação de serviços advocatícios.');
+      expect(result).toEqual([{ kind: 'objeto', text: 'Prestação de serviços advocatícios.' }]);
+    });
+
+    it('reconhece "OBJETO DO CONTRATO:" como bloco objeto', () => {
+      const result = kindsAndTexts('OBJETO DO CONTRATO: Prestação de serviços advocatícios.');
+      expect(result).toEqual([{ kind: 'objeto', text: 'Prestação de serviços advocatícios.' }]);
+    });
+
+    it('reconhece "**OBJETO**:" (negrito antes do dois-pontos) como bloco objeto', () => {
+      const result = kindsAndTexts('**OBJETO**: Prestação de serviços advocatícios.');
+      expect(result).toEqual([{ kind: 'objeto', text: 'Prestação de serviços advocatícios.' }]);
+    });
+
+    it('NÃO trata cláusula "DO OBJETO" como bloco objeto (falso positivo)', () => {
+      const result = kindsAndTexts('## CLÁUSULA PRIMEIRA — DO OBJETO');
+      expect(result).toEqual([{ kind: 'clausula', text: 'DO OBJETO' }]);
+    });
+
+    it('NÃO vira bloco objeto uma frase qualquer que só menciona "objeto" (sem dois-pontos)', () => {
+      // Prosa comum dentro de uma cláusula — não é a linha-marcador do prompt,
+      // que sempre vem com ":". Regex frouxa demais faria isso virar bloco
+      // objeto por engano.
+      const result = kindsAndTexts(
+        'Objeto do presente instrumento é a prestação de serviços advocatícios em geral.'
+      );
+      expect(result).toEqual([
+        {
+          kind: 'text',
+          text: 'Objeto do presente instrumento é a prestação de serviços advocatícios em geral.',
+        },
+      ]);
+    });
+  });
 });
