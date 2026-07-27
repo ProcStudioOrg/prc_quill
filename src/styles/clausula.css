@@ -23,12 +23,29 @@
 .ql-clausula-container {
   margin: 0;
   padding: 0;
+  /*
+   * Folga mínima garantida entre o rótulo absoluto (sub-cláusula/inciso/
+   * alínea — ver nota em cada regra abaixo) e o início do texto. Não é
+   * medida a partir do padding-left (que fica intocado), é subtraída dele.
+   */
+  --qc-label-gap: 0.15cm;
 }
 
 /* ── Item base ── */
 .ql-clausula-item {
   position: relative;
   list-style: none;
+  /*
+   * Gutter reservado para os botões de ação (.ql-clausula-actions), à
+   * direita. É padding-right (não afeta o padding-left verificado com o
+   * export) — empurra o texto para a esquerda o suficiente para que os
+   * botões, mesmo todos os 5 juntos (ver ALL_ACTIONS em types.ts: lock,
+   * agree, disagree, conversation, review — 5 x 22px + 4 gaps de 2px =
+   * 118px, + 4px do inset `right` do container = 122px), tenham espaço
+   * próprio e NUNCA fiquem por cima do texto, hover ou não — o texto
+   * simplesmente não alcança essa faixa.
+   */
+  padding-right: 132px;
 }
 
 /*
@@ -83,8 +100,21 @@
   padding-left: 0.75cm;
   margin-top: 0.25em;
 }
+/*
+ * O rótulo era ancorado por `left`, com largura automática (shrink-to-fit)
+ * crescendo para a DIREITA — um rótulo largo como "10.12" comia a folga
+ * toda e colava no texto ("2.10Integram a venda"). Ancorar por `right` em
+ * vez de `left` inverte a direção de crescimento: a borda direita do
+ * rótulo fica travada `--qc-label-gap` antes do início do texto (o
+ * `100% - padding-left` abaixo é a posição, em % da largura do item, onde
+ * o padding-left começa) e o rótulo cresce para a ESQUERDA conforme fica
+ * mais largo — nunca em direção ao texto. A folga fica garantida em
+ * QUALQUER largura de rótulo, sem tocar no padding-left.
+ */
 .ql-clausula-item[data-clausula-type='subclausula'] > .ql-ui {
-  left: 0.25cm;
+  left: auto;
+  right: calc(100% - 0.75cm + var(--qc-label-gap));
+  font-size: 0.9em;
 }
 
 /* Parágrafo: prefix like "Parágrafo Único. " — mesmo recuo da subcláusula (ver nota acima) */
@@ -102,8 +132,10 @@
   padding-left: 1.5cm;
   margin-top: 0.15em;
 }
+/* Mesmo mecanismo de ancoragem por `right` da sub-cláusula (ver nota acima) */
 .ql-clausula-item[data-clausula-type='inciso'] > .ql-ui {
-  left: 0.5cm;
+  left: auto;
+  right: calc(100% - 1.5cm + var(--qc-label-gap));
   font-weight: normal;
 }
 
@@ -112,8 +144,10 @@
   padding-left: 2.25cm;
   margin-top: 0.15em;
 }
+/* Mesmo mecanismo de ancoragem por `right` da sub-cláusula (ver nota acima) */
 .ql-clausula-item[data-clausula-type='alinea'] > .ql-ui {
-  left: 0.75cm;
+  left: auto;
+  right: calc(100% - 2.25cm + var(--qc-label-gap));
   font-weight: normal;
 }
 
@@ -253,20 +287,41 @@
   cursor: not-allowed;
 }
 
-/* ── Locked state ── */
-.ql-clausula-item.ql-locked-true {
-  background: rgba(0, 0, 0, 0.03);
-  border-left: 3px solid #c0392b;
-}
+/* ── Estados semânticos (bloqueado / aprovado / reprovado) ──
+ * Eram marcados com border-left de 3px — faixa lateral colorida é padrão
+ * de UI proibido neste projeto. Trocado por fundo levemente tingido na
+ * mesma cor do estado (contraste do texto real do host — #1f2937 sobre
+ * #fff no ContractEditor — verificado em ~13:1 para as três, bem acima do
+ * mínimo de 4.5:1 exigido para texto de corpo).
+ *
+ * O "indicador de ícone" pedido já existe e não precisou ser desenhado:
+ * o botão de ação correspondente (lock/agree/disagree, quando presente no
+ * `actions` do host) já fica colorido nesse estado (`.ql-clausula-*.active`
+ * acima) e, graças a `.ql-clausula-actions:has(.active) { opacity: 1; }`
+ * (também acima), esse botão colorido fica permanentemente visível — não
+ * só no hover — assim que o estado é verdadeiro. Se um host configurar as
+ * actions sem o botão correspondente, o estado fica só com o fundo tingido
+ * (sem ícone); hoje isso não acontece: o ContractEditor sempre inclui
+ * 'lock' e o demo inclui os 5.
+ *
+ * Ordem: 'agreed'/'disagreed' primeiro, 'locked' por último — se as
+ * classes coexistirem (ex.: item já aprovado é bloqueado depois), o fundo
+ * de bloqueado vence, porque bloqueado tem que gritar "bloqueado".
+ */
 
 /* ── Agreed state ── */
 .ql-clausula-item.ql-agreed {
-  border-left: 3px solid #27ae60;
+  background: rgba(39, 174, 96, 0.1);
 }
 
 /* ── Disagreed state ── */
 .ql-clausula-item.ql-disagreed {
-  border-left: 3px solid #e67e22;
+  background: rgba(230, 126, 34, 0.08);
+}
+
+/* ── Locked state ── */
+.ql-clausula-item.ql-locked-true {
+  background: rgba(192, 57, 43, 0.08);
 }
 
 /* ── Destaque temporário (scrollToClausula) ── */

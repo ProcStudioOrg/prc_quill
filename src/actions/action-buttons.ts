@@ -6,7 +6,11 @@ const LOCK_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" st
 const AGREE_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>`;
 const DISAGREE_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>`;
 const CONVERSATION_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h12v8H6l-3 2.5V11H2z"/><circle cx="5.5" cy="7" r="0.5" fill="currentColor" stroke="none"/><circle cx="8" cy="7" r="0.5" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7" r="0.5" fill="currentColor" stroke="none"/></svg>`;
-const REVIEW_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5l1.6 3.6L13.5 6.5l-2.8 2.5.7 3.8L8 11l-3.4 1.8.7-3.8L2.5 6.5l3.9-1.4z"/></svg>`;
+// Robô — deixa explícito que a ação é uma avaliação de IA (antes era uma
+// estrela genérica, ambígua com "favoritar"). Mesmo traço dos outros ícones
+// (stroke currentColor 1.5, sem preenchimento, exceto os pontos dos olhos
+// e da antena, preenchidos como os pontos do CONVERSATION_SVG acima).
+const REVIEW_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="5" x2="8" y2="2.75"/><circle cx="8" cy="1.85" r="0.75" fill="currentColor" stroke="none"/><rect x="3" y="5" width="10" height="8" rx="2"/><circle cx="6" cy="9" r="0.75" fill="currentColor" stroke="none"/><circle cx="10" cy="9" r="0.75" fill="currentColor" stroke="none"/><line x1="6" y1="11.25" x2="10" y2="11.25"/></svg>`;
 
 const ACTION_SPECS: Record<
   ClausulaActionName,
